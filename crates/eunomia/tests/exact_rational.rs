@@ -33,9 +33,10 @@ fn solve_linear<T: OrderedField>(a: &[Vec<T>], b: &[T]) -> Vec<T> {
         for row in (col + 1)..n {
             let factor = m[row][col].clone() / p.clone();
             m[row][col] = T::zero();
-            for j in (col + 1)..=n {
-                let sub = factor.clone() * m[col][j].clone();
-                m[row][j] = m[row][j].clone() - sub;
+            let pivot_tail: Vec<T> = m[col][(col + 1)..=n].to_vec();
+            for (dst, pv) in m[row][(col + 1)..=n].iter_mut().zip(pivot_tail) {
+                let sub = factor.clone() * pv;
+                *dst = dst.clone() - sub;
             }
         }
     }
@@ -54,9 +55,7 @@ fn solve_linear<T: OrderedField>(a: &[Vec<T>], b: &[T]) -> Vec<T> {
 fn assert_exact_solve(a: &[Vec<Rational>], x_true: &[Rational]) {
     let n = x_true.len();
     let b: Vec<Rational> = (0..n)
-        .map(|i| {
-            (0..n).fold(Rational::zero(), |acc, j| acc + (&a[i][j] * &x_true[j]))
-        })
+        .map(|i| (0..n).fold(Rational::zero(), |acc, j| acc + (&a[i][j] * &x_true[j])))
         .collect();
     let x_hat = solve_linear(a, &b);
     assert_eq!(x_hat, x_true);
@@ -85,19 +84,30 @@ fn bigint_arithmetic_gcd_shifts_and_display() {
 
 #[test]
 fn rational_canonical_form_and_field_axioms() {
-    let r1 = Rational::from_ratio(6, -9).unwrap();
-    let r2 = Rational::from_ratio(-2, 3).unwrap();
+    let r1 = Rational::from_ratio(6, -9).expect("valid exact rational");
+    let r2 = Rational::from_ratio(-2, 3).expect("valid exact rational");
     assert_eq!(r1, r2);
     assert_eq!(r1.numer(), &BigInt::from(-2));
     assert_eq!(r1.denom(), &BigInt::from(3));
     assert_eq!(r1.to_string(), "-2/3");
     assert!(Rational::from_ratio(1, 0).is_none());
-    assert_eq!(Rational::from_ratio(0, -5).unwrap(), Rational::zero());
-    assert_eq!(Rational::from_ratio(8, 4).unwrap().to_string(), "2");
+    assert_eq!(
+        Rational::from_ratio(0, -5).expect("valid exact rational"),
+        Rational::zero()
+    );
+    assert_eq!(
+        Rational::from_ratio(8, 4)
+            .expect("valid exact rational")
+            .to_string(),
+        "2"
+    );
     assert_eq!((&r1 * r1.recip()), Rational::one());
-    assert!((&r1 + Rational::from_ratio(2, 3).unwrap()).is_zero());
+    assert!((&r1 + Rational::from_ratio(2, 3).expect("valid exact rational")).is_zero());
     assert!(r1 < Rational::zero());
-    assert!(Rational::from_ratio(1, 3).unwrap() < Rational::from_ratio(1, 2).unwrap());
+    assert!(
+        Rational::from_ratio(1, 3).expect("valid exact rational")
+            < Rational::from_ratio(1, 2).expect("valid exact rational")
+    );
 }
 
 #[test]
@@ -113,8 +123,12 @@ fn rational_float_conversions_are_exact_and_correctly_rounded() {
         f64::MAX,
         -f64::MAX,
     ] {
-        let r = Rational::from_f64_exact(x).unwrap();
-        assert_eq!(r.to_f64().to_bits(), x.to_bits(), "round-trip failed for {x:e}");
+        let r = Rational::from_f64_exact(x).expect("valid exact rational");
+        assert_eq!(
+            r.to_f64().to_bits(),
+            x.to_bits(),
+            "round-trip failed for {x:e}"
+        );
     }
     assert!(Rational::from_f64_exact(f64::NAN).is_none());
     assert!(Rational::from_f64_exact(f64::INFINITY).is_none());
@@ -127,8 +141,15 @@ fn rational_float_conversions_are_exact_and_correctly_rounded() {
     assert_eq!(tie_odd.to_f64(), 1.0 + 2.0 * f64::EPSILON);
 
     // f32 round-trips including subnormals.
-    for &x in &[0.0_f32, 1.0, -3.25, f32::MIN_POSITIVE, f32::from_bits(1), f32::MAX] {
-        let r = Rational::from_f32_exact(x).unwrap();
+    for &x in &[
+        0.0_f32,
+        1.0,
+        -3.25,
+        f32::MIN_POSITIVE,
+        f32::from_bits(1),
+        f32::MAX,
+    ] {
+        let r = Rational::from_f32_exact(x).expect("valid exact rational");
         assert_eq!(r.to_f32().to_bits(), x.to_bits());
     }
     // Overflow to ±inf.
@@ -143,7 +164,9 @@ fn exact_hilbert_h5_h8_and_vandermonde_6x6_zero_residual() {
         let h: Vec<Vec<Rational>> = (0..n)
             .map(|i| {
                 (0..n)
-                    .map(|j| Rational::from_ratio(1, (i + j + 1) as i64).unwrap())
+                    .map(|j| {
+                        Rational::from_ratio(1, (i + j + 1) as i64).expect("valid exact rational")
+                    })
                     .collect()
             })
             .collect();
@@ -167,7 +190,9 @@ fn exact_hilbert_h5_h8_and_vandermonde_6x6_zero_residual() {
         })
         .collect();
     let x_true: Vec<Rational> = (0..6)
-        .map(|k| Rational::from_ratio((k as i64) * 2 - 5, (k as i64) + 2).unwrap())
+        .map(|k| {
+            Rational::from_ratio((k as i64) * 2 - 5, (k as i64) + 2).expect("valid exact rational")
+        })
         .collect();
     assert_exact_solve(&v, &x_true);
 }
@@ -180,8 +205,8 @@ fn double_word_matches_exact_rational_within_one_dw_ulp() {
             DoubleWord::from_sum(1.0, -2.0_f64.powi(-55)),
         ),
         (
-            DoubleWord::from_sum(core::f64::consts::PI, 1.2246467991473532e-16),
-            DoubleWord::from_sum(core::f64::consts::E, 1.4456468917292502e-16),
+            DoubleWord::from_sum(core::f64::consts::PI, 1.224_646_799_147_353_2e-16),
+            DoubleWord::from_sum(core::f64::consts::E, 1.445_646_891_729_250_2e-16),
         ),
         (
             DoubleWord::from_sum(1e5, 1e-12),
@@ -190,7 +215,8 @@ fn double_word_matches_exact_rational_within_one_dw_ulp() {
         (DoubleWord::from_f64(7.0), DoubleWord::from_f64(3.0)),
     ];
     let dw_to_rat = |d: DoubleWord| {
-        Rational::from_f64_exact(d.hi).unwrap() + Rational::from_f64_exact(d.lo).unwrap()
+        Rational::from_f64_exact(d.hi).expect("valid exact rational")
+            + Rational::from_f64_exact(d.lo).expect("valid exact rational")
     };
     let tol = Rational::new(BigInt::one(), BigInt::one() << 102);
 

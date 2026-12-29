@@ -7,11 +7,11 @@ type I64 = Interval<f64>;
 type I32 = Interval<f32>;
 
 fn rat_f64(x: f64) -> Rational {
-    Rational::from_f64_exact(x).unwrap()
+    Rational::from_f64_exact(x).expect("valid interval test value")
 }
 
 fn rat_f32(x: f32) -> Rational {
-    Rational::from_f32_exact(x).unwrap()
+    Rational::from_f32_exact(x).expect("valid interval test value")
 }
 
 fn assert_encloses_f64(iv: Interval<f64>, exact_lo: &Rational, exact_hi: &Rational, label: &str) {
@@ -67,14 +67,14 @@ fn f64_interval_ops_enclose_exact_rational_range() {
             assert_encloses_f64(a - b, &(&al - &bh), &(&ah - &bl), "sub");
             // Mul
             let prods = [&al * &bl, &al * &bh, &ah * &bl, &ah * &bh];
-            let p_lo = prods.iter().min().unwrap();
-            let p_hi = prods.iter().max().unwrap();
+            let p_lo = prods.iter().min().expect("valid interval test value");
+            let p_hi = prods.iter().max().expect("valid interval test value");
             assert_encloses_f64(a * b, p_lo, p_hi, "mul");
             // Div when divisor avoids 0
             if b.lo() > 0.0 || b.hi() < 0.0 {
                 let quots = [&al / &bl, &al / &bh, &ah / &bl, &ah / &bh];
-                let q_lo = quots.iter().min().unwrap();
-                let q_hi = quots.iter().max().unwrap();
+                let q_lo = quots.iter().min().expect("valid interval test value");
+                let q_hi = quots.iter().max().expect("valid interval test value");
                 assert_encloses_f64(a / b, q_lo, q_hi, "div");
             } else {
                 assert_eq!(a / b, I64::entire());
@@ -123,16 +123,16 @@ fn f32_interval_ops_enclose_exact_rational_range() {
             let prods = [&al * &bl, &al * &bh, &ah * &bl, &ah * &bh];
             assert_encloses_f32(
                 a * b,
-                prods.iter().min().unwrap(),
-                prods.iter().max().unwrap(),
+                prods.iter().min().expect("valid interval test value"),
+                prods.iter().max().expect("valid interval test value"),
                 "f32 mul",
             );
             if b.lo() > 0.0 || b.hi() < 0.0 {
                 let quots = [&al / &bl, &al / &bh, &ah / &bl, &ah / &bh];
                 assert_encloses_f32(
                     a / b,
-                    quots.iter().min().unwrap(),
-                    quots.iter().max().unwrap(),
+                    quots.iter().min().expect("valid interval test value"),
+                    quots.iter().max().expect("valid interval test value"),
                     "f32 div",
                 );
             }
@@ -165,7 +165,9 @@ fn special_div_zero_and_uncertified_marker() {
     assert!((e.as_inner_uncertified().lo() - core::f64::consts::E).abs() <= 4.0 * f64::EPSILON);
     assert!(e.into_inner_uncertified().is_finite());
     assert!(I64::new(-1.0_f64, 0.0).ln_uncertified().is_none());
-    let l: Uncertified<I64> = I64::point(1.0_f64).ln_uncertified().unwrap();
+    let l: Uncertified<I64> = I64::point(1.0_f64)
+        .ln_uncertified()
+        .expect("valid interval test value");
     assert_eq!(l.into_inner_uncertified(), I64::point(0.0));
     let s: Uncertified<I64> = I64::new(0.0, 1.0).sin_uncertified();
     assert_eq!(s.into_inner_uncertified(), I64::new(-1.0, 1.0));

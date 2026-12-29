@@ -4,6 +4,29 @@ All notable changes to Eunomia are documented here.
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-29
+
+### Added
+
+- [minor] Added algebraic `Field` and `OrderedField` traits (implemented for
+  `f32`, `f64`, `F32`, `F64`, `DoubleWord`, `Rational`, and `Field` for
+  `Complex32`/`Complex64`), plus `NumericElement`, `RealElement`,
+  `FloatElement`, `RealField` (with 106-bit constants), `RelativeEq`,
+  `Display`, and `From<f32|f64>` for `DoubleWord` (#381).
+- [minor] Added `#![no_std]` + `alloc` arbitrary-precision `BigInt` and
+  canonical reduced `Rational` in `eunomia::exact` with zero external
+  dependencies, exact float import, correctly rounded `to_f64`/`to_f32`, and
+  exact Hilbert H₅/H₈ and 6×6 Vandermonde solve tests (#382).
+- [minor] Added `#![no_std]`, zero-allocation, zero-`unsafe` certified
+  directed-rounding `Interval<f64|f32>` and explicit non-coercing
+  `Uncertified<T>` marker for uncertified transcendentals in
+  `eunomia::interval`, verified against exact `Rational` enclosures (#383).
+
+### Fixed
+
+- [patch] Upgraded `DoubleWord::add` to Hida–Li–Bailey's accurate double-word
+  add so cancellation retains the full 106-bit residual (#381).
+
 ## [0.14.0] - 2026-12-29
 
 ### Breaking

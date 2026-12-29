@@ -6,9 +6,7 @@ use core::fmt;
 use crate::ops::eft::DoubleWord;
 use crate::relative_eq::RelativeEq;
 use crate::traits::private::{ComplexComponent, Sealed};
-use crate::traits::{
-    Field, FloatElement, NumericElement, OrderedField, RealElement, RealField,
-};
+use crate::traits::{Field, FloatElement, NumericElement, OrderedField, RealElement, RealField};
 use crate::types::{Complex32, Complex64, F32, F64};
 
 impl Field for f32 {
@@ -485,13 +483,13 @@ impl FloatElement for DoubleWord {
 }
 
 impl RealField for DoubleWord {
-    const PI: Self = Self::from_raw(3.141592653589793, 1.2246467991473532e-16);
-    const TAU: Self = Self::from_raw(6.283185307179586, 2.4492935982947064e-16);
-    const FRAC_PI_2: Self = Self::from_raw(1.5707963267948966, 6.123233995736766e-17);
-    const E: Self = Self::from_raw(2.718281828459045, 1.4456468917292502e-16);
-    const LN_2: Self = Self::from_raw(0.6931471805599453, 2.3190468138462996e-17);
-    const LN_10: Self = Self::from_raw(2.302585092994046, -2.1707562233822494e-16);
-    const SQRT_2: Self = Self::from_raw(1.4142135623730951, -9.667293313452913e-17);
+    const PI: Self = Self::from_raw(core::f64::consts::PI, 1.224_646_799_147_353_2e-16);
+    const TAU: Self = Self::from_raw(core::f64::consts::TAU, 2.449_293_598_294_706_4e-16);
+    const FRAC_PI_2: Self = Self::from_raw(core::f64::consts::FRAC_PI_2, 6.123_233_995_736_766e-17);
+    const E: Self = Self::from_raw(core::f64::consts::E, 1.445_646_891_729_250_2e-16);
+    const LN_2: Self = Self::from_raw(core::f64::consts::LN_2, 2.319_046_813_846_299_6e-17);
+    const LN_10: Self = Self::from_raw(core::f64::consts::LN_10, -2.170_756_223_382_249_4e-16);
+    const SQRT_2: Self = Self::from_raw(core::f64::consts::SQRT_2, -9.667_293_313_452_913e-17);
     const EPSILON: Self = Self::from_raw(f64::from_bits((1023 - 105) << 52), 0.0);
     const MIN_POSITIVE: Self = Self::from_raw(f64::MIN_POSITIVE, 0.0);
 
@@ -507,10 +505,10 @@ impl RealField for DoubleWord {
 
     #[inline]
     fn copysign(self, sign: Self) -> Self {
-        if self.hi.is_sign_negative() != sign.hi.is_sign_negative() {
-            -self
-        } else {
+        if self.hi.is_sign_negative() == sign.hi.is_sign_negative() {
             self
+        } else {
+            -self
         }
     }
 

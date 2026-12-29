@@ -171,7 +171,7 @@ fn double_word_implements_real_field_and_ordered_field() {
         b * b - T::from_f64(4.0) * a * c
     }
 
-    fn field_identity<T: OrderedField>(x: T) -> T {
+    fn field_identity<T: OrderedField>(x: &T) -> T {
         ((x.clone() + T::one()) - T::one()) * x.clone().recip()
     }
 
@@ -181,17 +181,27 @@ fn double_word_implements_real_field_and_ordered_field() {
     let disc = quadratic_discriminant(one, two + eps, one + eps);
     assert!(disc.abs().to_f64() < 1e-23, "unexpected disc: {disc}");
 
-    let f_id = field_identity(DoubleWord::from_i64(7));
+    let f_id = field_identity(&DoubleWord::from_i64(7));
     assert!((f_id - one).abs().to_f64() < 1e-30);
 
     // Generic OrderedField sanity across native/wrapped/DoubleWord.
-    assert!((field_identity(7.0_f64) - 1.0).abs() < 1e-15);
-    assert!((field_identity(7.0_f32) - 1.0).abs() < 1e-6);
+    assert!((field_identity(&7.0_f64) - 1.0).abs() < 1e-15);
+    assert!((field_identity(&7.0_f32) - 1.0).abs() < 1e-6);
 
     // 106-bit constants satisfy algebraic identities to ~1e-31.
     assert!((DoubleWord::TAU - DoubleWord::PI * two).abs().to_f64() < 1e-31);
-    assert!((DoubleWord::FRAC_PI_2 * two - DoubleWord::PI).abs().to_f64() < 1e-31);
-    assert!((DoubleWord::SQRT_2 * DoubleWord::SQRT_2 - two).abs().to_f64() < 1e-30);
+    assert!(
+        (DoubleWord::FRAC_PI_2 * two - DoubleWord::PI)
+            .abs()
+            .to_f64()
+            < 1e-31
+    );
+    assert!(
+        (DoubleWord::SQRT_2 * DoubleWord::SQRT_2 - two)
+            .abs()
+            .to_f64()
+            < 1e-30
+    );
     assert!(DoubleWord::PI.lo.abs() > 0.0);
     assert!(DoubleWord::E.lo.abs() > 0.0);
     assert!(DoubleWord::LN_2.lo.abs() > 0.0);
@@ -222,8 +232,5 @@ fn double_word_implements_real_field_and_ordered_field() {
         <DoubleWord as Field>::from_i64(1 << 54),
         DoubleWord::from_f64((1_i64 << 54) as f64)
     );
-    assert_eq!(
-        <DoubleWord as Field>::from_i64((1_i64 << 54) + 1).lo,
-        1.0
-    );
+    assert_eq!(<DoubleWord as Field>::from_i64((1_i64 << 54) + 1).lo, 1.0);
 }

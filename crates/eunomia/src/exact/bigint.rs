@@ -227,7 +227,7 @@ pub(crate) fn cmp_mag(a: &[u32], b: &[u32]) -> Ordering {
     al.cmp(&bl).then_with(|| {
         for i in (0..al).rev() {
             match a[i].cmp(&b[i]) {
-                Ordering::Equal => continue,
+                Ordering::Equal => {}
                 ord => return ord,
             }
         }
@@ -353,9 +353,7 @@ pub(crate) fn shr_mag(a: &[u32], shift: usize) -> Vec<u32> {
     let mut out = Vec::with_capacity(al - word_shift);
     for i in word_shift..al {
         let lo = a[i] >> bit_shift;
-        let hi = a
-            .get(i + 1)
-            .map_or(0, |&next| next << (32 - bit_shift));
+        let hi = a.get(i + 1).map_or(0, |&next| next << (32 - bit_shift));
         out.push(lo | hi);
     }
     trim(out)
@@ -422,7 +420,11 @@ pub(crate) fn dyadic_to_f64(neg: bool, mag: &[u32], exp2: i32) -> f64 {
     };
     let max_pos = i64::from(exp2) + bits as i64 - 1;
     if max_pos > 1023 {
-        return if neg { f64::NEG_INFINITY } else { f64::INFINITY };
+        return if neg {
+            f64::NEG_INFINITY
+        } else {
+            f64::INFINITY
+        };
     }
     if max_pos < -1075 {
         return if neg { -0.0 } else { 0.0 };
@@ -439,7 +441,11 @@ pub(crate) fn dyadic_to_f64(neg: bool, mag: &[u32], exp2: i32) -> f64 {
             f64::from_bits(mant)
         }
     };
-    if neg { -val } else { val }
+    if neg {
+        -val
+    } else {
+        val
+    }
 }
 
 /// Convert `(-1)^neg * mag * 2^exp2` to `f32`, rounding to nearest ties-to-even.
@@ -449,7 +455,11 @@ pub(crate) fn dyadic_to_f32(neg: bool, mag: &[u32], exp2: i32) -> f32 {
     };
     let max_pos = i64::from(exp2) + bits as i64 - 1;
     if max_pos > 127 {
-        return if neg { f32::NEG_INFINITY } else { f32::INFINITY };
+        return if neg {
+            f32::NEG_INFINITY
+        } else {
+            f32::INFINITY
+        };
     }
     if max_pos < -150 {
         return if neg { -0.0 } else { 0.0 };
@@ -465,7 +475,11 @@ pub(crate) fn dyadic_to_f32(neg: bool, mag: &[u32], exp2: i32) -> f32 {
             f32::from_bits(mant)
         }
     };
-    if neg { -val } else { val }
+    if neg {
+        -val
+    } else {
+        val
+    }
 }
 
 fn bit_len_mag(mag: &[u32]) -> Option<usize> {
@@ -632,14 +646,14 @@ fn sub_signed(a: &BigInt, b: &BigInt) -> BigInt {
     if a.is_zero() {
         return -b;
     }
-    if a.neg != b.neg {
-        BigInt::from_parts(a.neg, add_mag(&a.limbs, &b.limbs))
-    } else {
+    if a.neg == b.neg {
         match cmp_mag(&a.limbs, &b.limbs) {
             Ordering::Equal => BigInt::zero(),
             Ordering::Greater => BigInt::from_parts(a.neg, sub_mag(&a.limbs, &b.limbs)),
             Ordering::Less => BigInt::from_parts(!a.neg, sub_mag(&b.limbs, &a.limbs)),
         }
+    } else {
+        BigInt::from_parts(a.neg, add_mag(&a.limbs, &b.limbs))
     }
 }
 
@@ -868,7 +882,12 @@ impl From<u128> for BigInt {
         } else {
             Self::from_parts(
                 false,
-                vec![v as u32, (v >> 32) as u32, (v >> 64) as u32, (v >> 96) as u32],
+                vec![
+                    v as u32,
+                    (v >> 32) as u32,
+                    (v >> 64) as u32,
+                    (v >> 96) as u32,
+                ],
             )
         }
     }

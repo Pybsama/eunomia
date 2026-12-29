@@ -363,9 +363,13 @@ pub(super) fn div_up_f32(a: f32, b: f32) -> f32 {
 /// Exact comparison of `a` with `s * s` for finite `a > 0`, `s = sqrt(a)`.
 #[inline]
 fn sqrt_residual_sign_f64(a: f64, s: f64) -> i8 {
-    // Rescale subnormal inputs up by 2^120 so `s * s` is normal and exact.
+    // Rescale both tiny and huge inputs into the middle normal range so
+    // `two_prod(ss, ss)` and its residual never overflow or underflow on any
+    // target (including `no_std` Dekker splits).
     let (as_, ss) = if a < SAFE_PROD_F64 {
         (libm::scalbn(a, 120), libm::scalbn(s, 60))
+    } else if a > 1e290 {
+        (libm::scalbn(a, -120), libm::scalbn(s, -60))
     } else {
         (a, s)
     };

@@ -144,7 +144,8 @@ impl Rational {
     /// Panics if `self` is zero.
     #[must_use]
     pub fn recip(&self) -> Self {
-        self.try_recip().expect("cannot take reciprocal of zero Rational")
+        self.try_recip()
+            .expect("cannot take reciprocal of zero Rational")
     }
 
     /// Checked multiplicative inverse, returning `None` if `self == 0`.
@@ -212,13 +213,15 @@ impl Rational {
         let d_bits = self.den.bit_len() as i64;
         // `floor(log2(|self|))` is either `n_bits - d_bits` or `n_bits - d_bits - 1`.
         let mut exp2 = n_bits - d_bits;
-        if let Some(cmp) = self.compare_pow2(exp2) {
-            if cmp == Ordering::Less {
-                exp2 -= 1;
-            }
+        if self.compare_pow2(exp2) == Ordering::Less {
+            exp2 -= 1;
         }
         if exp2 > 1023 {
-            return if neg { f64::NEG_INFINITY } else { f64::INFINITY };
+            return if neg {
+                f64::NEG_INFINITY
+            } else {
+                f64::INFINITY
+            };
         }
         if exp2 < -1075 {
             return 0.0;
@@ -246,7 +249,11 @@ impl Rational {
                 f64::from_bits(mant)
             }
         };
-        if neg { -mag } else { mag }
+        if neg {
+            -mag
+        } else {
+            mag
+        }
     }
 
     /// Correctly rounded conversion to `f32` (nearest, ties to even).
@@ -260,13 +267,15 @@ impl Rational {
         let n_bits = self.num.bit_len() as i64;
         let d_bits = self.den.bit_len() as i64;
         let mut exp2 = n_bits - d_bits;
-        if let Some(cmp) = self.compare_pow2(exp2) {
-            if cmp == Ordering::Less {
-                exp2 -= 1;
-            }
+        if self.compare_pow2(exp2) == Ordering::Less {
+            exp2 -= 1;
         }
         if exp2 > 127 {
-            return if neg { f32::NEG_INFINITY } else { f32::INFINITY };
+            return if neg {
+                f32::NEG_INFINITY
+            } else {
+                f32::INFINITY
+            };
         }
         if exp2 < -150 {
             return 0.0;
@@ -292,19 +301,23 @@ impl Rational {
                 f32::from_bits(mant)
             }
         };
-        if neg { -mag } else { mag }
+        if neg {
+            -mag
+        } else {
+            mag
+        }
     }
 
     /// Compare `|self|` with `2^exp2`.
-    fn compare_pow2(&self, exp2: i64) -> Option<Ordering> {
+    fn compare_pow2(&self, exp2: i64) -> Ordering {
         let nm = self.num.mag_limbs();
         let dm = self.den.mag_limbs();
         if exp2 >= 0 {
             let rhs = shl_mag(dm, exp2 as usize);
-            Some(super::bigint::cmp_mag(nm, &rhs))
+            super::bigint::cmp_mag(nm, &rhs)
         } else {
             let lhs = shl_mag(nm, (-exp2) as usize);
-            Some(super::bigint::cmp_mag(&lhs, dm))
+            super::bigint::cmp_mag(&lhs, dm)
         }
     }
 

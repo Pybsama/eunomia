@@ -71,7 +71,7 @@ impl<T: Copy> Interval<T> {
     }
 }
 
-impl<T: PartialOrd> Interval<T> {
+impl<T: Copy + PartialOrd> Interval<T> {
     /// Returns `true` if `value` lies inside `[self.lo, self.hi]`.
     #[inline]
     #[must_use]
@@ -233,77 +233,6 @@ macro_rules! impl_interval {
                 }
             }
 
-            /// Exact negation `[-hi, -lo]`.
-            #[inline]
-            #[must_use]
-            pub fn neg(self) -> Self {
-                Self {
-                    lo: -self.hi,
-                    hi: -self.lo,
-                }
-            }
-
-            /// Certified interval sum `self + rhs`.
-            #[inline]
-            #[must_use]
-            pub fn add(self, rhs: Self) -> Self {
-                let lo = $add_down(self.lo, rhs.lo);
-                let hi = $add_up(self.hi, rhs.hi);
-                Self {
-                    lo: if lo.is_nan() { <$t>::NEG_INFINITY } else { lo },
-                    hi: if hi.is_nan() { <$t>::INFINITY } else { hi },
-                }
-            }
-
-            /// Certified interval difference `self - rhs`.
-            #[inline]
-            #[must_use]
-            pub fn sub(self, rhs: Self) -> Self {
-                self.add(rhs.neg())
-            }
-
-            /// Certified interval product `self * rhs`.
-            #[inline]
-            #[must_use]
-            pub fn mul(self, rhs: Self) -> Self {
-                // Handle infinite endpoints multiplied by exact zero safely.
-                if (self.lo == 0.0 && self.hi == 0.0) && rhs.is_finite()
-                    || (rhs.lo == 0.0 && rhs.hi == 0.0) && self.is_finite()
-                {
-                    return Self::point(0.0);
-                }
-                if !self.is_finite() || !rhs.is_finite() {
-                    if (self.lo == 0.0 && self.hi == 0.0) || (rhs.lo == 0.0 && rhs.hi == 0.0) {
-                        return Self::entire();
-                    }
-                }
-                let corners_lo = [
-                    $mul_down(self.lo, rhs.lo),
-                    $mul_down(self.lo, rhs.hi),
-                    $mul_down(self.hi, rhs.lo),
-                    $mul_down(self.hi, rhs.hi),
-                ];
-                let corners_hi = [
-                    $mul_up(self.lo, rhs.lo),
-                    $mul_up(self.lo, rhs.hi),
-                    $mul_up(self.hi, rhs.lo),
-                    $mul_up(self.hi, rhs.hi),
-                ];
-                let lo = corners_lo
-                    .into_iter()
-                    .filter(|v| !v.is_nan())
-                    .fold(<$t>::INFINITY, <$t>::min);
-                let hi = corners_hi
-                    .into_iter()
-                    .filter(|v| !v.is_nan())
-                    .fold(<$t>::NEG_INFINITY, <$t>::max);
-                if lo > hi {
-                    Self::entire()
-                } else {
-                    Self { lo, hi }
-                }
-            }
-
             /// Certified interval reciprocal `1 / self`.
             #[inline]
             #[must_use]
@@ -326,54 +255,6 @@ macro_rules! impl_interval {
                 } else {
                     Self::entire()
                 }
-            }
-
-            /// Certified interval quotient `self / rhs`.
-            ///
-            /// When `rhs` strictly contains `0`, returns [`Self::entire`].
-            /// One-sided zero endpoints produce exact half-infinite rays when
-            /// `self` does not also contain `0`.
-            #[inline]
-            #[must_use]
-            pub fn div(self, rhs: Self) -> Self {
-                if rhs.lo < 0.0 && rhs.hi > 0.0 {
-                    return Self::entire();
-                }
-                if rhs.lo == 0.0 && rhs.hi == 0.0 {
-                    return Self::entire();
-                }
-                if rhs.lo > 0.0 || rhs.hi < 0.0 {
-                    if !rhs.is_finite() && !self.is_finite() {
-                        return Self::entire();
-                    }
-                    let corners_lo = [
-                        $div_down(self.lo, rhs.lo),
-                        $div_down(self.lo, rhs.hi),
-                        $div_down(self.hi, rhs.lo),
-                        $div_down(self.hi, rhs.hi),
-                    ];
-                    let corners_hi = [
-                        $div_up(self.lo, rhs.lo),
-                        $div_up(self.lo, rhs.hi),
-                        $div_up(self.hi, rhs.lo),
-                        $div_up(self.hi, rhs.hi),
-                    ];
-                    let lo = corners_lo
-                        .into_iter()
-                        .filter(|v| !v.is_nan())
-                        .fold(<$t>::INFINITY, <$t>::min);
-                    let hi = corners_hi
-                        .into_iter()
-                        .filter(|v| !v.is_nan())
-                        .fold(<$t>::NEG_INFINITY, <$t>::max);
-                    return if lo > hi {
-                        Self::entire()
-                    } else {
-                        Self { lo, hi }
-                    };
-                }
-                // One-sided zero divisor: `[0, hi]` or `[lo, 0]`.
-                self.mul(rhs.recip())
             }
 
             /// Certified interval square root.
@@ -447,11 +328,27 @@ macro_rules! impl_interval {
             }
         }
 
+        impl Neg for Interval<$t> {
+            type Output = Self;
+            #[inline]
+            fn neg(self) -> Self {
+                Self {
+                    lo: -self.hi,
+                    hi: -self.lo,
+                }
+            }
+        }
+
         impl Add for Interval<$t> {
             type Output = Self;
             #[inline]
             fn add(self, rhs: Self) -> Self {
-                Interval::<$t>::add(self, rhs)
+                let lo = $add_down(self.lo, rhs.lo);
+                let hi = $add_up(self.hi, rhs.hi);
+                Self {
+                    lo: if lo.is_nan() { <$t>::NEG_INFINITY } else { lo },
+                    hi: if hi.is_nan() { <$t>::INFINITY } else { hi },
+                }
             }
         }
 
@@ -459,7 +356,7 @@ macro_rules! impl_interval {
             type Output = Self;
             #[inline]
             fn sub(self, rhs: Self) -> Self {
-                Interval::<$t>::sub(self, rhs)
+                self + (-rhs)
             }
         }
 
@@ -467,7 +364,41 @@ macro_rules! impl_interval {
             type Output = Self;
             #[inline]
             fn mul(self, rhs: Self) -> Self {
-                Interval::<$t>::mul(self, rhs)
+                if (self.lo == 0.0 && self.hi == 0.0) && rhs.is_finite()
+                    || (rhs.lo == 0.0 && rhs.hi == 0.0) && self.is_finite()
+                {
+                    return Self::point(0.0);
+                }
+                if (!self.is_finite() || !rhs.is_finite())
+                    && ((self.lo == 0.0 && self.hi == 0.0) || (rhs.lo == 0.0 && rhs.hi == 0.0))
+                {
+                    return Self::entire();
+                }
+                let corners_lo = [
+                    $mul_down(self.lo, rhs.lo),
+                    $mul_down(self.lo, rhs.hi),
+                    $mul_down(self.hi, rhs.lo),
+                    $mul_down(self.hi, rhs.hi),
+                ];
+                let corners_hi = [
+                    $mul_up(self.lo, rhs.lo),
+                    $mul_up(self.lo, rhs.hi),
+                    $mul_up(self.hi, rhs.lo),
+                    $mul_up(self.hi, rhs.hi),
+                ];
+                let lo = corners_lo
+                    .into_iter()
+                    .filter(|v| !v.is_nan())
+                    .fold(<$t>::INFINITY, <$t>::min);
+                let hi = corners_hi
+                    .into_iter()
+                    .filter(|v| !v.is_nan())
+                    .fold(<$t>::NEG_INFINITY, <$t>::max);
+                if lo > hi {
+                    Self::entire()
+                } else {
+                    Self { lo, hi }
+                }
             }
         }
 
@@ -475,15 +406,40 @@ macro_rules! impl_interval {
             type Output = Self;
             #[inline]
             fn div(self, rhs: Self) -> Self {
-                Interval::<$t>::div(self, rhs)
-            }
-        }
-
-        impl Neg for Interval<$t> {
-            type Output = Self;
-            #[inline]
-            fn neg(self) -> Self {
-                Interval::<$t>::neg(self)
+                if (rhs.lo < 0.0 && rhs.hi > 0.0) || (rhs.lo == 0.0 && rhs.hi == 0.0) {
+                    return Self::entire();
+                }
+                if rhs.lo > 0.0 || rhs.hi < 0.0 {
+                    if !rhs.is_finite() && !self.is_finite() {
+                        return Self::entire();
+                    }
+                    let corners_lo = [
+                        $div_down(self.lo, rhs.lo),
+                        $div_down(self.lo, rhs.hi),
+                        $div_down(self.hi, rhs.lo),
+                        $div_down(self.hi, rhs.hi),
+                    ];
+                    let corners_hi = [
+                        $div_up(self.lo, rhs.lo),
+                        $div_up(self.lo, rhs.hi),
+                        $div_up(self.hi, rhs.lo),
+                        $div_up(self.hi, rhs.hi),
+                    ];
+                    let lo = corners_lo
+                        .into_iter()
+                        .filter(|v| !v.is_nan())
+                        .fold(<$t>::INFINITY, <$t>::min);
+                    let hi = corners_hi
+                        .into_iter()
+                        .filter(|v| !v.is_nan())
+                        .fold(<$t>::NEG_INFINITY, <$t>::max);
+                    return if lo > hi {
+                        Self::entire()
+                    } else {
+                        Self { lo, hi }
+                    };
+                }
+                self * rhs.recip()
             }
         }
     };
