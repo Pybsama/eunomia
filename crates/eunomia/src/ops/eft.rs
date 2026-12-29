@@ -348,8 +348,10 @@ impl Add for DoubleWord {
 
     #[inline(always)]
     fn add(self, rhs: Self) -> Self {
-        let (s, e) = two_sum(self.hi, rhs.hi);
-        let (hi, lo) = fast_two_sum(s, e + (self.lo + rhs.lo));
+        let (s1, s2) = two_sum(self.hi, rhs.hi);
+        let (t1, t2) = two_sum(self.lo, rhs.lo);
+        let (vh, vl) = fast_two_sum(s1, s2 + t1);
+        let (hi, lo) = fast_two_sum(vh, t2 + vl);
         Self { hi, lo }
     }
 }

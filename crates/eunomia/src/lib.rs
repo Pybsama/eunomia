@@ -7,6 +7,7 @@
 extern crate alloc;
 
 pub mod convert;
+pub mod exact;
 mod impls;
 pub mod layout;
 mod ops;
@@ -14,6 +15,9 @@ mod packed;
 pub mod relative_eq;
 mod traits;
 mod types;
+
+// Re-export exact arbitrary-precision types
+pub use exact::{BigInt, Rational};
 
 // Native scalar operations and error-free transformations.
 pub use impls::native_j::{cylindrical_j0, cylindrical_j1};
