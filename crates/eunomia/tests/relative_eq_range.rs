@@ -90,3 +90,17 @@ fn absolute_comparisons_accept_eunomia_tolerance_types() {
     assert!(eunomia::abs_diff_eq!(left, right, epsilon = F16::ONE));
     assert!(!eunomia::abs_diff_eq!(left, right, epsilon = F16::ZERO));
 }
+
+#[test]
+fn glob_import_default_epsilon_is_unambiguous_on_primitives() {
+    use eunomia::*;
+
+    fn generic_default_epsilon<T: FloatElement + RelativeEq>() -> T::Epsilon {
+        T::default_epsilon()
+    }
+
+    assert_eq!(f32::default_epsilon(), f32::EPSILON);
+    assert_eq!(f64::default_epsilon(), f64::EPSILON);
+    assert_eq!(generic_default_epsilon::<f32>(), f32::EPSILON);
+    assert_eq!(generic_default_epsilon::<f64>(), f64::EPSILON);
+}
