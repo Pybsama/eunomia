@@ -1,6 +1,7 @@
 //! `FloatElement` impls for the primitive float types (libm-backed,
 //! native-precision transcendentals).
 
+use crate::impls::native_f32::impl_native_f32_transcendentals;
 use crate::impls::native_f64::impl_float_element_native_f64;
 use crate::traits::{FloatElement, NumericElement};
 use crate::types::F32;
@@ -36,6 +37,7 @@ impl FloatElement for f32 {
     fn from_count_reciprocal(n: usize) -> Self {
         F32::from_count_reciprocal(n).0
     }
+    impl_native_f32_transcendentals!(|x: f32| x, |v: f32| v);
 }
 
 // The primitive `f64` and the `F64` wrapper are one native-`f64` body, emitted

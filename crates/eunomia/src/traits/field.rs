@@ -42,10 +42,14 @@ pub trait RealField: FloatElement + PartialOrd + Neg<Output = Self> {
     const E: Self;
     /// Natural logarithm of 2.
     const LN_2: Self;
+    /// Natural logarithm of 10.
+    const LN_10: Self;
     /// √2.
     const SQRT_2: Self;
     /// Machine epsilon (the difference between 1 and the next representable value).
     const EPSILON: Self;
+    /// Smallest positive normal value of the format.
+    const MIN_POSITIVE: Self;
 
     /// Positive infinity.
     #[inline]

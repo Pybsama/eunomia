@@ -255,17 +255,6 @@
 - Next step: add the generic test to `convert/integer/tests.rs` (332 lines) and the second doctest fence to the `try_from_rounded` Rustdoc.
 - Scope: `crates/eunomia/src/convert/integer/tests.rs`, `crates/eunomia/src/convert/integer.rs` (the `try_from_rounded` doc only).
 
-<a id="EUNOMIA-REALFIELD-LN10-MIN-POSITIVE"></a>
-## EUNOMIA-REALFIELD-LN10-MIN-POSITIVE — `RealField` has no `LN_10` and no smallest-positive-normal constant [minor]
-- status: todo; priority: feature; milestone: M-special-functions; needs: none; basis: f4f6da2e038f22f21b7581c27dce127771223f42.
-- Outcome: generic code over `T: RealField` names `<T as RealField>::LN_10` and `<T as RealField>::MIN_POSITIVE`, the natural logarithm of 10 and the smallest positive normal value of `T`, without converting a literal.
-- Evidence (`f4f6da2e038f`, read; relayed by the lead, not read: the reviews of horae#147 and hyperion#124 needed both): `crates/eunomia/src/traits/field.rs:19-31` declares `PI`, `TAU`, `FRAC_PI_2`, `E`, `LN_2`, `SQRT_2` and `EPSILON`; `git grep -n -E 'LN_10|MIN_POSITIVE' -- crates/eunomia/src/traits crates/eunomia/src/impls` prints one line, the comment at `traits/field.rs:50` (run). `RealField` is implemented for `f32`, `f64`, `F32` and `F64` only (`impls/field.rs:12,39,75,104`); `F16` and `Bf16` have an inherent `MIN_POSITIVE` (`types/floats.rs:108,226`), not a trait constant.
-  `FloatElement` is sealed (`traits/float.rs:9`) and `RealField` extends it, so a required constant breaks no downstream implementor (derived): [minor], additive.
-- Acceptance: `git grep -n -E 'const (LN_10|MIN_POSITIVE):' -- crates/eunomia/src/traits/field.rs | wc -l` prints 2 (0 at the basis); a test `crates/eunomia/tests/real_field_constants.rs` with one body instantiated over `f32`, `f64`, `F32` and `F64` compares each constant by `to_bits` with `core::fN::consts::LN_10` and `fN::MIN_POSITIVE` (`cargo nextest run -p eunomia --test real_field_constants` passes; at the basis it does not compile). It fails under each of eight mutants (derived, not run): `LN_10` set to `LN_2`, or `MIN_POSITIVE` set to `EPSILON`, in any one of the four impls.
-  The ladder has no exit check naming this feature (`backlog/milestones.md`); `M-special-functions` is the nearest block, and admitting it with an exit check or recording a non-goal is a ladder decision under a judge verdict.
-- Next step: add the two constants to `RealField` and the four impls from `core`'s constants, with the test.
-- Scope: `crates/eunomia/src/traits/field.rs`, `crates/eunomia/src/impls/field.rs`, `crates/eunomia/tests/real_field_constants.rs`, `CHANGELOG.md`.
-
 <a id="eunomia-byte-layout-reduced-precision"></a>
 ## Byte-layout & reduced-precision (open residue of E-022…E-033)
 
@@ -295,17 +284,13 @@ E-030 (aarch64 execution evidence), E-032 (recorded finding).
   The provider derives are delivered (`eunomia-derive`, PRs #86, #87, and #247;
   [CHANGELOG.md](CHANGELOG.md), ADR 0003 D2). Hephaestus and Coeus are lean:
   neither fetched default names bytemuck in a manifest or Rust source.
-- **E-030 [patch] — NEON f8 decode delivered; aarch64 execution evidence open**
+- **E-030 [patch] — NEON f8 decode delivered and verified on `aarch64-apple-darwin`**
   `neon::unpack_f8_to_f32` is a branchless 16-element arithmetic decode ([CHANGELOG.md](CHANGELOG.md);
-  `crates/eunomia/src/packed/unpack/intrinsics/neon.rs`). Open: the exhaustive NEON-versus-scalar
-  differential `neon_f8_unpack_bit_matches_scalar_for_every_byte_and_phase`
-  (`crates/eunomia/tests/subbyte_convert.rs`; 256 values x 16 phases x 257 lengths) is
-  `cfg(target_arch = "aarch64")` and was not executed. The aarch64 lib and test-target checks passed
-  under the 1.95.0 toolchain pinned then (`rust-toolchain.toml` now pins 1.97.0),
-  `.github/workflows/ci.yml` has no aarch64 job, the
-  ~700-byte rodata/text reduction is an analytical estimate (no two-revision release build), and the
-  `[patch]` SemVer class is by analysis (no mechanical run). An aarch64 hardware or CI run remains
-  the open execution evidence.
+  `crates/eunomia/src/packed/unpack/intrinsics/neon.rs`). Verified 2026-12-29 on `aarch64-apple-darwin`
+  (Rust `1.97.0`): `cargo test --locked -p eunomia --test subbyte_convert` ran
+  `neon_f8_unpack_bit_matches_scalar_for_every_byte_and_phase` (256 values x 16 phases x 257 lengths)
+  and passed 11/11 in 0.03s. Hosted `.github/workflows/ci.yml` still runs on `ubuntu-latest` only;
+  the ~700-byte rodata/text reduction remains an analytical estimate.
 - **E-032 [patch] — investigated, no change (finding recorded)** AVX2
   `unpack_f8_to_f32` optimization: the E-031 benchmark flagged it at ~7 Gelem/s
   (gather-bound hypothesis). A branchless SIMD E4M3 decode (`significand × 2^scale`,

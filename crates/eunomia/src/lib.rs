@@ -15,8 +15,9 @@ pub mod relative_eq;
 mod traits;
 mod types;
 
-// Native scalar operations.
+// Native scalar operations and error-free transformations.
 pub use impls::native_j::{cylindrical_j0, cylindrical_j1};
+pub use ops::eft::{self, fast_two_sum, two_prod, two_sum, DoubleWord};
 pub use ops::{positive_scaled_product_ratio, scaled_exp};
 
 // Re-export core traits

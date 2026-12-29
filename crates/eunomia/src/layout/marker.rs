@@ -9,6 +9,7 @@
 //! `bytemuck::{Pod, Zeroable}` here for GPU/FFI boundaries that fix that
 //! contract.
 
+use crate::ops::eft::DoubleWord;
 use crate::types::{Bf16, Bf4, Bf8, Complex, F16, F32, F4, F64, F8, I16, I32, I8};
 
 /// A type whose all-zero bit pattern is a valid, inhabited value.
@@ -122,3 +123,17 @@ unsafe impl<T: Pod> Pod for Complex<T> {}
 // pattern is valid, and it is padding-free plain-old-data, exactly when `T` is.
 unsafe impl<T: bytemuck::Zeroable> bytemuck::Zeroable for Complex<T> {}
 unsafe impl<T: bytemuck::Pod> bytemuck::Pod for Complex<T> {}
+
+// Pin `DoubleWord`'s layout before its `Pod`/`Zeroable` impls.
+const _: () = {
+    assert!(core::mem::size_of::<DoubleWord>() == 2 * core::mem::size_of::<f64>());
+    assert!(core::mem::align_of::<DoubleWord>() == core::mem::align_of::<f64>());
+};
+
+// SAFETY: `DoubleWord` is `#[repr(C)]` over two `f64` fields (16 bytes, align 8,
+// no padding, no invalid bit patterns, all-zeroes valid, `Copy + 'static`).
+unsafe impl Zeroable for DoubleWord {}
+unsafe impl Pod for DoubleWord {}
+// SAFETY: the same representation proof satisfies bytemuck's marker contract.
+unsafe impl bytemuck::Zeroable for DoubleWord {}
+unsafe impl bytemuck::Pod for DoubleWord {}

@@ -1,6 +1,6 @@
 [package]
 name = "eunomia"
-version = "0.13.17"
+version = "0.13.18"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -77,6 +77,10 @@ harness = false
 
 [[bench]]
 name = "distribution_kernels"
+harness = false
+
+[[bench]]
+name = "fused_product_sum"
 harness = false
 
 [lints]

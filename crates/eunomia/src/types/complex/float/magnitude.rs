@@ -4,8 +4,8 @@
 //! the logarithm keeps only an absolute error of about `ε` there. Here `x² + y² - 1` is
 //! summed from exact products first.
 
+use crate::ops::eft::two_prod;
 use crate::ops::two_sum;
-use crate::traits::special::two_prod;
 
 /// Below `2^-500` or from `2^510` upward the squares lose digits or overflow.
 const SMALL: f64 = f64::from_bits((1023 - 500) << 52);
