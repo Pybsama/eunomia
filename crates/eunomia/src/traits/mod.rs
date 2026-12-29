@@ -52,6 +52,7 @@ pub(crate) mod private {
     }
 }
 
+mod algebra;
 mod count;
 pub(crate) mod digamma;
 mod field;
@@ -61,6 +62,7 @@ mod real;
 pub(crate) mod special;
 mod unit;
 
+pub use algebra::{Field, OrderedField};
 pub use count::{CountRangeError, TryFromCount};
 pub use field::{CompensatedDot, ComplexField, RealField};
 pub(crate) use float::root;

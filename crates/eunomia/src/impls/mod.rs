@@ -4,6 +4,7 @@
 mod bessel;
 mod compensated;
 pub(crate) mod complex_integer;
+mod double_word;
 mod field;
 mod j_panels;
 mod native_dot;

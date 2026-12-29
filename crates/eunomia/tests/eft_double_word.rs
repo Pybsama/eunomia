@@ -162,3 +162,75 @@ fn double_word_arithmetic_keeps_full_106_bit_precision() {
     assert_pod::<DoubleWord>();
     assert_eq!(bytes_of(&DoubleWord::zeroed()), &[0_u8; 16]);
 }
+
+#[test]
+fn double_word_implements_real_field_and_ordered_field() {
+    use eunomia::{Field, FloatElement, NumericElement, OrderedField, RealField};
+
+    fn quadratic_discriminant<T: RealField>(a: T, b: T, c: T) -> T {
+        b * b - T::from_f64(4.0) * a * c
+    }
+
+    fn field_identity<T: OrderedField>(x: &T) -> T {
+        ((x.clone() + T::one()) - T::one()) * x.clone().recip()
+    }
+
+    let one = DoubleWord::from_f64(1.0);
+    let two = DoubleWord::from_f64(2.0);
+    let eps = DoubleWord::from_f64(2.0_f64.powi(-40));
+    let disc = quadratic_discriminant(one, two + eps, one + eps);
+    assert!(disc.abs().to_f64() < 1e-23, "unexpected disc: {disc}");
+
+    let f_id = field_identity(&DoubleWord::from_i64(7));
+    assert!((f_id - one).abs().to_f64() < 1e-30);
+
+    // Generic OrderedField sanity across native/wrapped/DoubleWord.
+    assert!((field_identity(&7.0_f64) - 1.0).abs() < 1e-15);
+    assert!((field_identity(&7.0_f32) - 1.0).abs() < 1e-6);
+
+    // 106-bit constants satisfy algebraic identities to ~1e-31.
+    assert!((DoubleWord::TAU - DoubleWord::PI * two).abs().to_f64() < 1e-31);
+    assert!(
+        (DoubleWord::FRAC_PI_2 * two - DoubleWord::PI)
+            .abs()
+            .to_f64()
+            < 1e-31
+    );
+    assert!(
+        (DoubleWord::SQRT_2 * DoubleWord::SQRT_2 - two)
+            .abs()
+            .to_f64()
+            < 1e-30
+    );
+    assert!(DoubleWord::PI.lo.abs() > 0.0);
+    assert!(DoubleWord::E.lo.abs() > 0.0);
+    assert!(DoubleWord::LN_2.lo.abs() > 0.0);
+    assert!(DoubleWord::LN_10.lo.abs() > 0.0);
+    assert_eq!(DoubleWord::EPSILON.to_f64(), 2.0_f64.powi(-105));
+    assert_eq!(DoubleWord::MIN_POSITIVE.to_f64(), f64::MIN_POSITIVE);
+
+    // Rounding and integer powers.
+    assert_eq!(DoubleWord::from_sum(2.0, 2.0_f64.powi(-60)).floor(), two);
+    assert_eq!(
+        DoubleWord::from_sum(2.0, 2.0_f64.powi(-60)).ceil(),
+        DoubleWord::from_f64(3.0)
+    );
+    assert_eq!(
+        DoubleWord::from_sum(2.0, -2.0_f64.powi(-60)).floor(),
+        DoubleWord::from_f64(1.0)
+    );
+    assert_eq!(DoubleWord::from_f64(2.5).round_ties_even(), two);
+    assert_eq!(
+        DoubleWord::from_f64(3.5).round_ties_even(),
+        DoubleWord::from_f64(4.0)
+    );
+    assert_eq!(two.powi(10), DoubleWord::from_f64(1024.0));
+    assert_eq!(two.powi(-3), DoubleWord::from_f64(0.125));
+    assert_eq!(FloatElement::to_f32(two), 2.0_f32);
+    assert_eq!(<DoubleWord as NumericElement>::to_f64(two), 2.0_f64);
+    assert_eq!(
+        <DoubleWord as Field>::from_i64(1 << 54),
+        DoubleWord::from_f64((1_i64 << 54) as f64)
+    );
+    assert_eq!(<DoubleWord as Field>::from_i64((1_i64 << 54) + 1).lo, 1.0);
+}

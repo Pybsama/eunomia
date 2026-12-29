@@ -7,13 +7,21 @@
 extern crate alloc;
 
 pub mod convert;
+pub mod exact;
 mod impls;
+pub mod interval;
 pub mod layout;
 mod ops;
 mod packed;
 pub mod relative_eq;
 mod traits;
 mod types;
+
+// Re-export exact arbitrary-precision types
+pub use exact::{BigInt, Rational};
+
+// Re-export certified interval arithmetic types
+pub use interval::{Interval, Uncertified};
 
 // Native scalar operations and error-free transformations.
 pub use impls::native_j::{cylindrical_j0, cylindrical_j1};
@@ -22,8 +30,8 @@ pub use ops::{positive_scaled_product_ratio, scaled_exp};
 
 // Re-export core traits
 pub use traits::{
-    CompensatedDot, ComplexField, CountRangeError, FloatElement, NumericElement, RealElement,
-    RealField, TryFromCount, UnitScalar,
+    CompensatedDot, ComplexField, CountRangeError, Field, FloatElement, NumericElement,
+    OrderedField, RealElement, RealField, TryFromCount, UnitScalar,
 };
 
 // Re-export the derives beside the marker traits, matching the standard
