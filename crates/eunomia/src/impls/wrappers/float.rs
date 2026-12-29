@@ -4,6 +4,7 @@
 
 use crate::convert::odd_rounded;
 use crate::convert::{Finite, Ieee};
+use crate::impls::native_f32::impl_native_f32_transcendentals;
 use crate::impls::native_f64::impl_float_element_native_f64;
 use crate::traits::FloatElement;
 use crate::types::{Bf16, Bf4, Bf8, F16, F32, F4, F64, F8};
@@ -61,6 +62,7 @@ impl_float_element!(F32, F32, F32, F32::from_float, |x: F32| x.0, {
     fn from_count_reciprocal(n: usize) -> Self {
         F32::from_count_reciprocal(n)
     }
+    impl_native_f32_transcendentals!(|x: F32| x.0, F32);
 });
 // F64 wraps native `f64`, so it is emitted from the shared native-`f64` macro
 // (the same table the primitive impl uses) — the `impl_float_element!` default

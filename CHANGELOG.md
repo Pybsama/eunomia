@@ -11,6 +11,11 @@ All notable changes to Eunomia are documented here.
 - [minor] Added `RealField::LN_10` and `RealField::MIN_POSITIVE` constants for
   `f32`, `f64`, `F32`, and `F64`, matching `core::f{32,64}::consts::LN_10` and
   `f{32,64}::MIN_POSITIVE` bit for bit (#386).
+- [minor] Exposed public `#![no_std]` error-free transformations
+  (`two_sum`, `fast_two_sum`, `two_prod` for `f64` and `*_f32` variants) and
+  `#[repr(C)]` `Pod`/`Zeroable` `DoubleWord` in `eunomia::ops::eft`
+  (re-exported at the crate root), unifying `traits/special/dw.rs` and
+  `traits/float/root.rs` (#346, advances #381).
 
 ### Changed
 
@@ -18,6 +23,21 @@ All notable changes to Eunomia are documented here.
   `impl<T: FloatElement> Complex<T>` block, removing the unnecessary
   `Neg<Output = T>` bound so generic `FloatElement` code can call it directly
   (#368).
+- [patch] Used single-instruction hardware FMA inside `native_fused`
+  `exact_product!` when `std` and (`fma` or `aarch64`) are enabled, avoiding
+  Veltkamp splits (#364). Measured on `aarch64-apple-darwin`:
+  `fused_product_sum/f64_ordinary_zero_addend` 3.88 ns,
+  `f64_quantile_opposite_sign` 7.51 ns, `f64_cancellation` 7.40 ns,
+  `complex_product/exact_f64_ordinary` 5.40 ns.
+
+### Fixed
+
+- [patch] Default `FloatElement` transcendentals now evaluate in `f64` and
+  narrow once via `from_f64` (round-to-odd for sub-`f32` formats), preventing
+  double-rounding misses on reduced-precision types while preserving native
+  `libm::*f` overrides on `f32`/`F32` (#345).
+- [patch] Clarified `convert/odd.rs` exact-away-from-underflow docs and removed
+  the unreachable `error.is_nan()` check in `odd_adjusted` (#346).
 
 ### Verified
 

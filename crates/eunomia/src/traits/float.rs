@@ -190,114 +190,125 @@ pub trait FloatElement: private::Sealed + NumericElement + RealElement {
     // transcendentals). `f64` overrides each with the native double-precision
     // `libm` function so it is not widen-narrowed.
 
+    // Default transcendentals evaluate in `f64` and narrow once via
+    // `from_f64` (round-to-odd for sub-`f32` formats), preventing double
+    // rounding on reduced-precision types (#345). Native `f32`/`F32` and
+    // `f64`/`F64` override each with their own precision.
+
     /// `e^self`.
     #[inline]
     fn exp(self) -> Self {
-        Self::from_f32(libm::expf(self.to_f32()))
+        Self::from_f64(libm::exp(<Self as NumericElement>::to_f64(self)))
     }
     /// `2^self`.
     #[inline]
     fn exp2(self) -> Self {
-        Self::from_f32(libm::exp2f(self.to_f32()))
+        Self::from_f64(libm::exp2(<Self as NumericElement>::to_f64(self)))
     }
     /// `e^self − 1`, accurate for `self` near zero where `exp(self) - 1`
     /// cancels to zero (`exp_m1(1e-10)` keeps full relative precision;
     /// `exp(1e-10) - 1` loses it to subtraction of two nearly-equal values).
     #[inline]
     fn exp_m1(self) -> Self {
-        Self::from_f32(libm::expm1f(self.to_f32()))
+        Self::from_f64(libm::expm1(<Self as NumericElement>::to_f64(self)))
     }
     /// Natural logarithm.
     #[inline]
     fn ln(self) -> Self {
-        Self::from_f32(libm::logf(self.to_f32()))
+        Self::from_f64(libm::log(<Self as NumericElement>::to_f64(self)))
     }
     /// `ln(1 + self)`, accurate for `self` near zero where `ln(1.0 + self)`
     /// cancels to zero the same way [`exp_m1`](Self::exp_m1) does. Domain
     /// `self > -1`; `NaN` at `self < -1`, `-∞` at `self == -1`.
     #[inline]
     fn ln_1p(self) -> Self {
-        Self::from_f32(libm::log1pf(self.to_f32()))
+        Self::from_f64(libm::log1p(<Self as NumericElement>::to_f64(self)))
     }
     /// Sine (radians).
     #[inline]
     fn sin(self) -> Self {
-        Self::from_f32(libm::sinf(self.to_f32()))
+        Self::from_f64(libm::sin(<Self as NumericElement>::to_f64(self)))
     }
     /// Inverse sine (radians), domain `[-1, 1]` — `NaN` outside it.
     #[inline]
     fn asin(self) -> Self {
-        Self::from_f32(libm::asinf(self.to_f32()))
+        Self::from_f64(libm::asin(<Self as NumericElement>::to_f64(self)))
     }
     /// Cosine (radians).
     #[inline]
     fn cos(self) -> Self {
-        Self::from_f32(libm::cosf(self.to_f32()))
+        Self::from_f64(libm::cos(<Self as NumericElement>::to_f64(self)))
     }
     /// Inverse cosine (radians).
     #[inline]
     fn acos(self) -> Self {
-        Self::from_f32(libm::acosf(self.to_f32()))
+        Self::from_f64(libm::acos(<Self as NumericElement>::to_f64(self)))
     }
     /// Tangent (radians).
     #[inline]
     fn tan(self) -> Self {
-        Self::from_f32(libm::tanf(self.to_f32()))
+        Self::from_f64(libm::tan(<Self as NumericElement>::to_f64(self)))
     }
     /// Inverse tangent (radians), defined for all reals.
     #[inline]
     fn atan(self) -> Self {
-        Self::from_f32(libm::atanf(self.to_f32()))
+        Self::from_f64(libm::atan(<Self as NumericElement>::to_f64(self)))
     }
     /// Hyperbolic sine.
     #[inline]
     fn sinh(self) -> Self {
-        Self::from_f32(libm::sinhf(self.to_f32()))
+        Self::from_f64(libm::sinh(<Self as NumericElement>::to_f64(self)))
     }
     /// Inverse hyperbolic sine, defined for all reals.
     #[inline]
     fn asinh(self) -> Self {
-        Self::from_f32(libm::asinhf(self.to_f32()))
+        Self::from_f64(libm::asinh(<Self as NumericElement>::to_f64(self)))
     }
     /// Hyperbolic cosine.
     #[inline]
     fn cosh(self) -> Self {
-        Self::from_f32(libm::coshf(self.to_f32()))
+        Self::from_f64(libm::cosh(<Self as NumericElement>::to_f64(self)))
     }
     /// Inverse hyperbolic cosine, domain `[1, ∞)` — `NaN` below 1.
     #[inline]
     fn acosh(self) -> Self {
-        Self::from_f32(libm::acoshf(self.to_f32()))
+        Self::from_f64(libm::acosh(<Self as NumericElement>::to_f64(self)))
     }
     /// Hyperbolic tangent.
     #[inline]
     fn tanh(self) -> Self {
-        Self::from_f32(libm::tanhf(self.to_f32()))
+        Self::from_f64(libm::tanh(<Self as NumericElement>::to_f64(self)))
     }
     /// Inverse hyperbolic tangent, domain `(-1, 1)` — `±∞` at `±1`, `NaN`
     /// outside `[-1, 1]`.
     #[inline]
     fn atanh(self) -> Self {
-        Self::from_f32(libm::atanhf(self.to_f32()))
+        Self::from_f64(libm::atanh(<Self as NumericElement>::to_f64(self)))
     }
     /// Four-quadrant arctangent of `self / other`.
     #[inline]
     fn atan2(self, other: Self) -> Self {
-        Self::from_f32(libm::atan2f(self.to_f32(), other.to_f32()))
+        Self::from_f64(libm::atan2(
+            <Self as NumericElement>::to_f64(self),
+            <Self as NumericElement>::to_f64(other),
+        ))
     }
     /// `self` raised to the power `n`.
     #[inline]
     fn powf(self, n: Self) -> Self {
-        Self::from_f32(libm::powf(self.to_f32(), n.to_f32()))
+        Self::from_f64(libm::pow(
+            <Self as NumericElement>::to_f64(self),
+            <Self as NumericElement>::to_f64(n),
+        ))
     }
     /// Sign-preserving cube root — defined for all reals (`cbrt(-8) == -2`),
     /// unlike `powf(self, 1/3)` which is NaN for negative operands.
     ///
-    /// Default routes through `f32` via `libm`; `f64` (and the `F64` wrapper)
-    /// override with the native double-precision path.
+    /// Default evaluates in `f64` via `libm` and narrows once; `f32`/`F32` and
+    /// `f64`/`F64` override with their native precision.
     #[inline]
     fn cbrt(self) -> Self {
-        Self::from_f32(libm::cbrtf(self.to_f32()))
+        Self::from_f64(libm::cbrt(<Self as NumericElement>::to_f64(self)))
     }
     /// Reciprocal `1 / self`.
     #[inline]
@@ -393,41 +404,42 @@ pub trait FloatElement: private::Sealed + NumericElement + RealElement {
 
     /// Base-10 logarithm, `log₁₀(self)`.
     ///
-    /// Default routes through `f32` via `libm`; `f64` overrides with the
-    /// native double-precision path.
+    /// Default evaluates in `f64` via `libm` and narrows once; `f32`/`F32` and
+    /// `f64`/`F64` override with their native precision.
     #[inline]
     fn log10(self) -> Self {
-        Self::from_f32(libm::log10f(self.to_f32()))
+        Self::from_f64(libm::log10(<Self as NumericElement>::to_f64(self)))
     }
 
     /// Base-2 logarithm, `log₂(self)`.
     ///
-    /// Default routes through `f32` via `libm`; `f64` overrides with the
-    /// native double-precision path.
+    /// Default evaluates in `f64` via `libm` and narrows once; `f32`/`F32` and
+    /// `f64`/`F64` override with their native precision.
     #[inline]
     fn log2(self) -> Self {
-        Self::from_f32(libm::log2f(self.to_f32()))
+        Self::from_f64(libm::log2(<Self as NumericElement>::to_f64(self)))
     }
 
     /// Error function `erf(self) = 2/√π ∫₀ˢᵉˡᶠ e^(-t²) dt`.
     ///
-    /// Default routes through `f32`; native-precision types override.
+    /// Default evaluates in `f64` and narrows once; native-precision types
+    /// override.
     #[inline]
     fn erf(self) -> Self {
-        Self::from_f32(libm::erff(self.to_f32()))
+        Self::from_f64(libm::erf(<Self as NumericElement>::to_f64(self)))
     }
 
     /// Complementary error function `erfc(self) = 1 - erf(self)`, computed without
     /// the cancellation error of `1 - erf` for large `self`.
     #[inline]
     fn erfc(self) -> Self {
-        Self::from_f32(libm::erfcf(self.to_f32()))
+        Self::from_f64(libm::erfc(<Self as NumericElement>::to_f64(self)))
     }
 
     /// Natural logarithm of the absolute value of the gamma function, `ln|Γ(self)|`.
     #[inline]
     fn lgamma(self) -> Self {
-        Self::from_f32(libm::lgammaf(self.to_f32()))
+        Self::from_f64(libm::lgamma(<Self as NumericElement>::to_f64(self)))
     }
 
     /// Real logarithmic derivative of gamma; see `docs/design/digamma.md`.
