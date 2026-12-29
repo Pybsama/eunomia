@@ -28,22 +28,7 @@ fn euclid_rem_4(x: f64) -> f64 {
     }
 }
 
-/// Floating-point complex surface — the `num_complex::Complex` replacement.
-///
-/// Bounded on [`FloatElement`], which supplies the real transcendentals
-/// (`exp`/`ln`/`sin`/`cos`/`atan2`/…) and the `NumericElement` arithmetic,
-/// constants, `sqrt`, and `abs`. Every operation evaluates in `T`'s native
-/// precision or uses wider intermediates to protect products from range loss.
-impl<T: FloatElement + Neg<Output = T>> Complex<T> {
-    /// The imaginary unit `i` (`0 + 1i`).
-    #[inline]
-    pub fn i() -> Self {
-        Self {
-            re: <T as NumericElement>::ZERO,
-            im: <T as NumericElement>::ONE,
-        }
-    }
-
+impl<T: FloatElement> Complex<T> {
     /// The complex product with each component rounded once from its exact
     /// value: `re = ⟦ac − bd⟧` and `im = ⟦ad + bc⟧`.
     ///
@@ -72,6 +57,23 @@ impl<T: FloatElement + Neg<Output = T>> Complex<T> {
     #[inline]
     pub fn mul_correctly_rounded(self, other: Self) -> Self {
         super::component_ops::exact_product(self, other)
+    }
+}
+
+/// Floating-point complex surface — the `num_complex::Complex` replacement.
+///
+/// Bounded on [`FloatElement`], which supplies the real transcendentals
+/// (`exp`/`ln`/`sin`/`cos`/`atan2`/…) and the `NumericElement` arithmetic,
+/// constants, `sqrt`, and `abs`. Every operation evaluates in `T`'s native
+/// precision or uses wider intermediates to protect products from range loss.
+impl<T: FloatElement + Neg<Output = T>> Complex<T> {
+    /// The imaginary unit `i` (`0 + 1i`).
+    #[inline]
+    pub fn i() -> Self {
+        Self {
+            re: <T as NumericElement>::ZERO,
+            im: <T as NumericElement>::ONE,
+        }
     }
 
     /// Squared magnitude `re² + im²`, rounded once to the component format.

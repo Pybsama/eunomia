@@ -7,6 +7,26 @@ use eunomia::{
 };
 
 #[test]
+fn complex_mul_correctly_rounded_needs_only_float_element() {
+    fn generic<T: FloatElement>(a: Complex<T>, b: Complex<T>) -> Complex<T> {
+        a.mul_correctly_rounded(b)
+    }
+
+    let d = 2.0_f64.powi(-27);
+    let a = Complex::new(1.0 + d, 1.0);
+    let b = Complex::new(1.0 - d, 1.0);
+    assert_eq!(generic(a, b).re.to_bits(), (-2.0_f64.powi(-54)).to_bits());
+
+    let d32 = 2.0_f32.powi(-13);
+    let a32 = Complex::new(F32(1.0 + d32), F32(1.0));
+    let b32 = Complex::new(F32(1.0 - d32), F32(1.0));
+    assert_eq!(
+        generic(a32, b32).re.0.to_bits(),
+        (-2.0_f32.powi(-26)).to_bits()
+    );
+}
+
+#[test]
 fn complex_extrema_preserve_the_left_encoding_on_zero_ties() {
     for (negative, positive) in [
         (Complex64::new(-0.0, 1.0), Complex64::new(0.0, 1.0)),

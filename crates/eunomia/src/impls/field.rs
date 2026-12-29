@@ -17,8 +17,10 @@ impl RealField for f32 {
     const FRAC_PI_2: Self = core::f32::consts::FRAC_PI_2;
     const E: Self = core::f32::consts::E;
     const LN_2: Self = core::f32::consts::LN_2;
+    const LN_10: Self = core::f32::consts::LN_10;
     const SQRT_2: Self = core::f32::consts::SQRT_2;
     const EPSILON: Self = f32::EPSILON;
+    const MIN_POSITIVE: Self = f32::MIN_POSITIVE;
 
     #[inline]
     fn min_value() -> Self {
@@ -62,8 +64,10 @@ impl RealField for f64 {
     const FRAC_PI_2: Self = core::f64::consts::FRAC_PI_2;
     const E: Self = core::f64::consts::E;
     const LN_2: Self = core::f64::consts::LN_2;
+    const LN_10: Self = core::f64::consts::LN_10;
     const SQRT_2: Self = core::f64::consts::SQRT_2;
     const EPSILON: Self = f64::EPSILON;
+    const MIN_POSITIVE: Self = f64::MIN_POSITIVE;
 
     #[inline]
     fn min_value() -> Self {
@@ -124,8 +128,10 @@ impl RealField for F32 {
     const FRAC_PI_2: Self = F32(core::f32::consts::FRAC_PI_2);
     const E: Self = F32(core::f32::consts::E);
     const LN_2: Self = F32(core::f32::consts::LN_2);
+    const LN_10: Self = F32(core::f32::consts::LN_10);
     const SQRT_2: Self = F32(core::f32::consts::SQRT_2);
     const EPSILON: Self = F32(f32::EPSILON);
+    const MIN_POSITIVE: Self = F32(f32::MIN_POSITIVE);
 
     #[inline]
     fn min_value() -> Self {
@@ -175,8 +181,10 @@ impl RealField for F64 {
     const FRAC_PI_2: Self = F64(core::f64::consts::FRAC_PI_2);
     const E: Self = F64(core::f64::consts::E);
     const LN_2: Self = F64(core::f64::consts::LN_2);
+    const LN_10: Self = F64(core::f64::consts::LN_10);
     const SQRT_2: Self = F64(core::f64::consts::SQRT_2);
     const EPSILON: Self = F64(f64::EPSILON);
+    const MIN_POSITIVE: Self = F64(f64::MIN_POSITIVE);
 
     #[inline]
     fn min_value() -> Self {

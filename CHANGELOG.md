@@ -4,6 +4,27 @@ All notable changes to Eunomia are documented here.
 
 ## [Unreleased]
 
+## [0.13.18] - 2026-12-29
+
+### Added
+
+- [minor] Added `RealField::LN_10` and `RealField::MIN_POSITIVE` constants for
+  `f32`, `f64`, `F32`, and `F64`, matching `core::f{32,64}::consts::LN_10` and
+  `f{32,64}::MIN_POSITIVE` bit for bit (#386).
+
+### Changed
+
+- [patch] Moved `Complex::mul_correctly_rounded` into an
+  `impl<T: FloatElement> Complex<T>` block, removing the unnecessary
+  `Neg<Output = T>` bound so generic `FloatElement` code can call it directly
+  (#368).
+
+### Verified
+
+- [patch] Executed `neon_f8_unpack_bit_matches_scalar_for_every_byte_and_phase`
+  on `aarch64-apple-darwin` (Rust `1.97.0`): `subbyte_convert` passed 11/11
+  tests (E-030).
+
 ## [0.13.16] - 2026-12-25
 
 ### Fixed
