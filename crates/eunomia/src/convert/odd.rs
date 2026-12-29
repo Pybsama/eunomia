@@ -125,9 +125,9 @@ pub(crate) fn odd_rounded(value: f64) -> f32 {
 #[inline]
 pub(crate) fn odd_product(a: f64, b: f64) -> f64 {
     let nearest = a * b;
-    // `a * b - nearest`, exact whenever the product is at least
-    // `2^(-1022 + 53)`; below that every format eunomia narrows to rounds the
-    // result to zero whatever its last bit is.
+    // `a * b - nearest`: only its sign is used, and it is exact whenever the
+    // product is at least `2^(-1022 + 53)`; below that every format eunomia
+    // narrows to rounds the result to zero whatever its last bit is.
     let error = a.scalar_fmadd(b, -nearest);
     odd_adjusted(nearest, error)
 }
@@ -155,9 +155,10 @@ pub(crate) fn odd_sum(a: f64, b: f64) -> f64 {
 #[inline]
 pub(crate) fn odd_quotient(a: f64, b: f64) -> f64 {
     let nearest = a / b;
-    // The remainder `a - nearest * b` is exact for every `a` of at least
-    // `2^(-1022 + 53)` (every nonzero value of a format no wider than `f32`),
-    // and `a / b - nearest = remainder / b`, so the error's sign is the
+    // The remainder `a - nearest * b`: only its sign is used, and it is exact
+    // away from the underflow range (for every `a` of at least `2^(-1022 + 53)`,
+    // which covers every nonzero value of a format no wider than `f32`).
+    // `a / b - nearest = remainder / b`, so the error's sign is the
     // remainder's sign times the divisor's.
     let remainder = (-nearest).scalar_fmadd(b, a);
     let error = if b.is_sign_negative() {
@@ -183,7 +184,7 @@ pub(crate) fn odd_quotient(a: f64, b: f64) -> f64 {
 /// the exact result already exceeds every format's range.
 #[inline]
 fn odd_adjusted(nearest: f64, error: f64) -> f64 {
-    if error == 0.0 || error.is_nan() || nearest == 0.0 || !nearest.is_finite() {
+    if error == 0.0 || nearest == 0.0 || !nearest.is_finite() {
         return nearest;
     }
     let bits = nearest.to_bits();

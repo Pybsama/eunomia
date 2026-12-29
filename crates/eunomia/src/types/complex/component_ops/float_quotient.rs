@@ -11,7 +11,7 @@ use super::super::Complex;
 use super::dispatch::first_component;
 use super::reduced::{narrow_quotient, reduced_fast};
 use super::smith::quotient_or_naive;
-use crate::traits::special::two_prod;
+use crate::ops::eft::two_prod;
 
 /// Reduced formats round directly to their own encoding; nonfinite and
 /// zero-divisor operands retain the historical widened fallback.

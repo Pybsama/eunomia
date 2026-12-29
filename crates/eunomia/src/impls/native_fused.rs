@@ -136,10 +136,6 @@ pub(crate) trait NativeBinary:
     const NEAR: Self;
     /// `2^6`: the largest tail spread, in gaps, of the first certificate.
     const SPREAD: Self;
-
-    /// Dekker's product `a·b = h + l`, exact when no step overflows and
-    /// `eₐ + e_b ≥ emin + p - 1` (see the module documentation).
-    fn dekker_product(a: Self, b: Self) -> (Self, Self);
 }
 
 /// `|$value|` for comparisons and sums of magnitudes: a primitive comparison
@@ -205,7 +201,14 @@ macro_rules! exact_product {
             // calls when unoptimized.
             let product = magnitude!($h);
             let above_low = product >= T::LOW;
-            if above_low && product <= T::HIGH && $a_fits && $b_fits {
+            if crate::ops::eft::HARDWARE_FMA {
+                if above_low && product <= T::HIGH {
+                    $l = <T as crate::traits::NumericElement>::scalar_fmadd($a, $b, -$h);
+                    true
+                } else {
+                    false
+                }
+            } else if above_low && product <= T::HIGH && $a_fits && $b_fits {
                 $l = ((($a_hi * $b_hi - $h) + $a_hi * $b_lo) + $a_lo * $b_hi) + $a_lo * $b_lo;
                 true
             } else {
@@ -218,8 +221,12 @@ macro_rules! exact_product {
 /// Binds a factor's halves and whether its split is finite.
 macro_rules! factor {
     ($value:ident => $hi:ident, $lo:ident, $fits:ident) => {
-        split!($hi, $lo = $value);
-        let $fits = magnitude!($value) <= T::SPLIT_MAX;
+        let ($hi, $lo, $fits) = if crate::ops::eft::HARDWARE_FMA {
+            (0.0, 0.0, true)
+        } else {
+            split!(hi, lo = $value);
+            (hi, lo, magnitude!($value) <= T::SPLIT_MAX)
+        };
     };
 }
 
@@ -242,10 +249,6 @@ macro_rules! native_binary {
             const NEAR: Self = 0.5 - power_of_two!($float, $bits, $fraction, -($fraction - 7));
             const SPREAD: Self = 64.0;
 
-            #[inline(always)]
-            fn dekker_product(a: Self, b: Self) -> (Self, Self) {
-                $module::dekker_product(a, b)
-            }
         }
 
         /// The kernel on the concrete format: every arithmetic operator and
@@ -268,18 +271,6 @@ macro_rules! native_binary {
                 // `value` is normal and positive: the predecessor is one
                 // encoding below, and the difference is exact (Sterbenz).
                 value - <T>::from_bits(value.to_bits() - 1)
-            }
-
-            /// Dekker's product `a·b = h + l` from Veltkamp halves of at most
-            /// `⌊p/2⌋` bits each, whose four partial products are exact. A
-            /// fused multiply-add would be a library call on targets compiled
-            /// without one.
-            #[inline(always)]
-            pub(super) fn dekker_product(a: T, b: T) -> (T, T) {
-                split!(a_hi, a_lo = a);
-                split!(b_hi, b_lo = b);
-                let h = a * b;
-                (h, (((a_hi * b_hi - h) + a_hi * b_lo) + a_lo * b_hi) + a_lo * b_lo)
             }
 
             /// Both certificates for the exact value `s + e₀ + e₁ + l₁ + l₂`.
@@ -468,13 +459,6 @@ macro_rules! power_of_two {
 native_binary!(binary64, f64, u64, 52, -968, 1020, 995, 134_217_729.0);
 // binary32: p = 24, emin = -126, emax = 127.
 native_binary!(binary32, f32, u32, 23, -101, 124, 114, 4097.0);
-
-/// `a·b = h + l` by Dekker's product, exact when no step overflows and
-/// `eₐ + e_b ≥ emin + p - 1` (see the module documentation).
-#[inline(always)]
-pub(crate) fn dekker_product<T: NativeBinary>(a: T, b: T) -> (T, T) {
-    T::dekker_product(a, b)
-}
 
 /// The whole-product kernels behind `mul_correctly_rounded` (#353), tried
 /// before `certified_product` for the negative-zero addend of a product.

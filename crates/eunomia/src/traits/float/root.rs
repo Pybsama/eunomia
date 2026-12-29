@@ -39,7 +39,7 @@
 //! the correction.
 
 use super::power::square_and_multiply;
-use crate::impls::native_fused::dekker_product;
+use crate::ops::eft::{fast_two_sum, two_prod};
 
 /// Real `n`th root of `x` in binary64, with the contract of
 /// [`FloatElement::nth_root`](super::FloatElement::nth_root).
@@ -88,10 +88,10 @@ pub(crate) fn nth_root<const REFINE: bool>(x: f64, n: u32) -> f64 {
 fn refine(magnitude: f64, n: u32, estimate: f64) -> f64 {
     let (estimate_significand, estimate_exponent) = significand_exponent(estimate);
     let power = square_and_multiply(
-        DoubleWord::exact(estimate_significand),
+        CarriedDoubleWord::exact(estimate_significand),
         n,
-        DoubleWord::exact(1.0),
-        DoubleWord::multiply,
+        CarriedDoubleWord::exact(1.0),
+        CarriedDoubleWord::multiply,
     );
     let power_exponent = i64::from(estimate_exponent) * i64::from(n) + power.exponent;
     let (significand, exponent) = significand_exponent(magnitude);
@@ -117,13 +117,13 @@ fn significand_exponent(value: f64) -> (f64, i32) {
 
 /// `(hi + lo)·2^exponent`, with `hi` in `[1, 2]` and `|lo| ≤ ulp(hi)/2`.
 #[derive(Clone, Copy)]
-struct DoubleWord {
+struct CarriedDoubleWord {
     hi: f64,
     lo: f64,
     exponent: i64,
 }
 
-impl DoubleWord {
+impl CarriedDoubleWord {
     #[inline(always)]
     const fn exact(significand: f64) -> Self {
         Self {
@@ -136,12 +136,11 @@ impl DoubleWord {
     /// The product within `8u²` relative, renormalized by an exact halving.
     #[inline(always)]
     fn multiply(self, other: Self) -> Self {
-        // Dekker's product of the high words: exact, as both lie in `[1, 2]`.
-        let (product, error) = dekker_product(self.hi, other.hi);
+        // Error-free product of the high words: exact, as both lie in `[1, 2]`.
+        let (product, error) = two_prod(self.hi, other.hi);
         let error = error + (self.hi * other.lo + self.lo * other.hi);
         // Fast two-sum: `|error| ≤ 3u·|product|`.
-        let hi = product + error;
-        let lo = error - (hi - product);
+        let (hi, lo) = fast_two_sum(product, error);
         let exponent = self.exponent + other.exponent;
         if hi >= 2.0 {
             Self {

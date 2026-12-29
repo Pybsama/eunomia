@@ -1,4 +1,4 @@
-mod eft;
+pub mod eft;
 mod floats;
 mod scaled_exp;
 

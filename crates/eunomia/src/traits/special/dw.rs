@@ -1,222 +1,71 @@
-//! Double-word (`hi + lo`) arithmetic for the exponents of the incomplete
-//! gamma and beta prefactors.
+//! Double-word (`hi + lo`) special-function helpers for the exponents of the
+//! incomplete gamma and beta prefactors.
 //!
-//! A tail probability `exp(-E)` with `E` near 700 loses `E` ulps if `E` is
-//! rounded once, although every input is exact. Carrying `E` as an
-//! unevaluated sum of two doubles and finishing with `exp(-hi) (1 - lo)`
-//! keeps the prefactor within a few ulps. The building blocks are the
-//! error-free transformations `two_sum` and `two_prod` (a fused residual where
-//! fused multiply-add is one instruction, Dekker's product otherwise), a
-//! logarithm whose result is a double word, and `t - ln(1 + t)` without
-//! cancellation near `t = 0`.
+//! Arithmetic and error-free transformations live in [`crate::ops::eft`]; this
+//! module layers logarithms, `t - ln(1 + t)`, scaled exponentials, and Horner
+//! evaluation on top of [`crate::ops::eft::DoubleWord`].
 
-use crate::traits::NumericElement;
-
-/// Whether `mul_add` is one instruction here. Without the target feature
-/// (or without `std`, where only the software `libm::fma` exists) a call per
-/// Horner step or residual costs more than the rest of an evaluation, so the
-/// kernels use plain arithmetic and Dekker's product instead.
-const FUSED: bool = cfg!(all(feature = "std", target_feature = "fma"));
-
-/// `a b + c`, fused when that is one instruction. For polynomial
-/// evaluation and corrections, where the fused rounding is a bonus rather
-/// than a requirement.
-#[inline(always)]
-pub(super) fn mul_add(a: f64, b: f64, c: f64) -> f64 {
-    if FUSED {
-        <f64 as NumericElement>::scalar_fmadd(a, b, c)
-    } else {
-        a * b + c
-    }
-}
-
-/// `a + b = s + e` exactly (Knuth).
-pub(super) use crate::ops::two_sum;
-
-/// `a + b = s + e` exactly when `|a| >= |b|` or `a == 0`.
-#[inline(always)]
-fn fast_two_sum(a: f64, b: f64) -> (f64, f64) {
-    let s = a + b;
-    (s, b - (s - a))
-}
-
-/// Veltkamp's splitting constant `2^27 + 1`.
-const SPLITTER: f64 = 134_217_729.0;
-
-/// The largest factor whose Veltkamp split cannot overflow
-/// (`SPLITTER * x` stays below `f64::MAX` up to about `1.3e300`).
-const SPLIT_MAX: f64 = 1e299;
-
-/// `2^128` and its reciprocal, the exact shift of [`two_prod`]'s factors.
-const SHIFT_UP: f64 = 340_282_366_920_938_463_463_374_607_431_768_211_456.0;
-const SHIFT_DOWN: f64 = 1.0 / SHIFT_UP;
-
-/// `a * b = p + e` exactly unless the product underflows or overflows: a
-/// fused residual where that is one instruction, Dekker's product of
-/// Veltkamp halves otherwise.
-///
-/// A factor beyond [`SPLIT_MAX`] would overflow the split. The product is
-/// then finite only if the other factor is below `2^31`, so `2^128` moves
-/// from the large factor to the small one, both exactly: the product and its
-/// residual are unchanged, and the result is the same as the fused one on
-/// every target. (Without the residual, `a - (a + b) x` near the mean for
-/// parameters from `1e299` on was the rounding error of `(a + b) x`, about
-/// `1e133` widths of the distribution, and `I_x` came out 1/2 or the
-/// opposite tail.)
-#[inline(always)]
-pub(crate) fn two_prod(a: f64, b: f64) -> (f64, f64) {
-    let p = a * b;
-    if FUSED {
-        return (p, <f64 as NumericElement>::scalar_fmadd(a, b, -p));
-    }
-    if a.abs() > SPLIT_MAX || b.abs() > SPLIT_MAX || !p.is_finite() {
-        return two_prod_wide(a, b, p);
-    }
-    (p, dekker(a, b, p))
-}
-
-/// Dekker's residual of `p = a * b` for factors within [`SPLIT_MAX`].
-#[inline(always)]
-fn dekker(a: f64, b: f64, p: f64) -> f64 {
-    let scaled = SPLITTER * a;
-    let a_hi = scaled - (scaled - a);
-    let a_lo = a - a_hi;
-    let scaled = SPLITTER * b;
-    let b_hi = scaled - (scaled - b);
-    let b_lo = b - b_hi;
-    ((a_hi * b_hi - p) + a_hi * b_lo + a_lo * b_hi) + a_lo * b_lo
-}
-
-/// [`two_prod`] off its fast path: a factor beyond [`SPLIT_MAX`] or a
-/// product that is not finite. Kept out of line so that the common path is
-/// as short as before.
-#[cold]
-#[inline(never)]
-fn two_prod_wide(a: f64, b: f64, p: f64) -> (f64, f64) {
-    if !p.is_finite() {
-        return (p, 0.0);
-    }
-    let (a, b) = if a.abs() > SPLIT_MAX {
-        (a * SHIFT_DOWN, b * SHIFT_UP)
-    } else {
-        (a * SHIFT_UP, b * SHIFT_DOWN)
-    };
-    (p, dekker(a, b, p))
-}
-
-/// `numerator - q * denominator` exactly (up to underflow), for the
-/// residual of a quotient `q`.
-///
-/// Near the top of the range `q * denominator` can round to infinity
-/// although the residual is small (`f64::MAX / 2 pi` times `2 pi`); the
-/// numerator and the quotient are then scaled by `2^-128` first, exactly,
-/// since the quotient of such a numerator is far from the subnormal range
-/// for any finite denominator.
-#[inline(always)]
-fn residual(numerator: f64, q: f64, denominator: f64) -> f64 {
-    if numerator.abs() > SPLIT_MAX {
-        let (p, e) = two_prod(q * SHIFT_DOWN, denominator);
-        return ((numerator * SHIFT_DOWN - p) - e) * SHIFT_UP;
-    }
-    let (p, e) = two_prod(q, denominator);
-    (numerator - p) - e
-}
-
-/// An unevaluated sum `hi + lo` with `|lo| <= ulp(hi)` after every operation.
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Dw {
-    pub(super) hi: f64,
-    pub(super) lo: f64,
-}
+pub(super) use crate::ops::eft::{
+    fast_mul_add as mul_add, residual, two_prod, two_sum, DoubleWord as Dw,
+};
 
 impl Dw {
     #[inline(always)]
     pub(super) const fn exact(x: f64) -> Self {
-        Self { hi: x, lo: 0.0 }
+        Self::from_f64(x)
     }
 
     /// Normalises `hi + lo` (any magnitudes) into a double word.
     #[inline(always)]
     pub(super) fn sum(hi: f64, lo: f64) -> Self {
-        let (hi, lo) = two_sum(hi, lo);
-        Self { hi, lo }
+        Self::from_sum(hi, lo)
     }
 
     #[inline(always)]
     pub(super) fn plus(self, other: Self) -> Self {
-        let (s, e) = two_sum(self.hi, other.hi);
-        let (hi, lo) = fast_two_sum(s, e + (self.lo + other.lo));
-        Self { hi, lo }
+        self + other
     }
 
     /// `hi + lo` rounded.
     #[inline(always)]
     pub(super) fn value(self) -> f64 {
-        self.hi + self.lo
+        self.to_f64()
     }
 
     #[inline(always)]
     pub(super) fn negated(self) -> Self {
-        Self {
-            hi: -self.hi,
-            lo: -self.lo,
-        }
+        -self
     }
 
     #[inline(always)]
     pub(super) fn minus(self, other: Self) -> Self {
-        self.plus(other.negated())
+        self - other
     }
 
     #[inline(always)]
     pub(super) fn scaled(self, b: f64) -> Self {
-        let (p, e) = two_prod(self.hi, b);
-        let (hi, lo) = fast_two_sum(p, mul_add(self.lo, b, e));
-        Self { hi, lo }
+        self.mul_f64(b)
     }
 
     #[inline(always)]
     pub(super) fn times(self, other: Self) -> Self {
-        let (p, e) = two_prod(self.hi, other.hi);
-        let (hi, lo) = fast_two_sum(p, e + (self.hi * other.lo + self.lo * other.hi));
-        Self { hi, lo }
+        self * other
     }
 
     #[inline(always)]
     pub(super) fn divided(self, b: f64) -> Self {
-        let q = self.hi / b;
-        let r = residual(self.hi, q, b) + self.lo;
-        let (hi, lo) = fast_two_sum(q, r / b);
-        Self { hi, lo }
+        self.div_f64(b)
     }
 
     #[inline(always)]
     pub(super) fn over(self, other: Self) -> Self {
-        let q = self.hi / other.hi;
-        let r = (residual(self.hi, q, other.hi) + self.lo) - q * other.lo;
-        let (hi, lo) = fast_two_sum(q, r / other.hi);
-        Self { hi, lo }
+        self / other
     }
 
-    /// `1/(hi + lo)`: the quotient's residual is tiny, so it is scaled by
-    /// the rounded reciprocal instead of divided.
+    /// `1/(hi + lo)`.
     #[inline(always)]
     pub(super) fn reciprocal(self) -> Self {
-        let q = 1.0 / self.hi;
-        let r = residual(1.0, q, self.hi) - q * self.lo;
-        let (hi, lo) = fast_two_sum(q, r * q);
-        Self { hi, lo }
-    }
-
-    /// `sqrt(hi + lo)` for `hi >= 0`.
-    #[inline]
-    pub(super) fn sqrt(self) -> Self {
-        let root = <f64 as NumericElement>::sqrt(self.hi);
-        if root == 0.0 {
-            return Self::exact(root);
-        }
-        let remainder = residual(self.hi, root, root) + self.lo;
-        Self::sum(root, remainder / (2.0 * root))
+        self.recip()
     }
 }
 

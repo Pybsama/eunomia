@@ -79,5 +79,9 @@ harness = false
 name = "distribution_kernels"
 harness = false
 
+[[bench]]
+name = "fused_product_sum"
+harness = false
+
 [lints]
 workspace = true
