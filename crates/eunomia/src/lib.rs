@@ -22,8 +22,8 @@ pub use ops::{positive_scaled_product_ratio, scaled_exp};
 
 // Re-export core traits
 pub use traits::{
-    CompensatedDot, ComplexField, CountRangeError, FloatElement, NumericElement, RealElement,
-    RealField, TryFromCount, UnitScalar,
+    CompensatedDot, ComplexField, CountRangeError, Field, FloatElement, NumericElement,
+    OrderedField, RealElement, RealField, TryFromCount, UnitScalar,
 };
 
 // Re-export the derives beside the marker traits, matching the standard
