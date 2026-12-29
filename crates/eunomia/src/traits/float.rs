@@ -679,18 +679,6 @@ pub trait FloatElement: private::Sealed + NumericElement + RealElement {
         )))
     }
 
-    /// Machine epsilon (`nalgebra::RealField::default_epsilon` compatibility alias).
-    ///
-    /// Returns the smallest positive value `ε` such that `1.0 + ε != 1.0`.
-    /// Prefer `<T as eunomia::RealField>::EPSILON` in new code.
-    #[inline]
-    fn default_epsilon() -> Self
-    where
-        Self: crate::RealField,
-    {
-        <Self as crate::RealField>::EPSILON
-    }
-
     /// Returns `π` as this float type (nalgebra compatibility alias for `RealField::PI`).
     #[inline]
     fn pi() -> Self

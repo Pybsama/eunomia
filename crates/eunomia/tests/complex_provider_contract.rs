@@ -43,6 +43,7 @@ fn complex_extrema_preserve_the_left_encoding_on_zero_ties() {
     }
 }
 
+#[cfg(feature = "bytemuck")]
 #[test]
 fn complex_layout_round_trips_through_plain_arrays() {
     let single = Complex32::new(1.25, -2.5);

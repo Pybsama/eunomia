@@ -1,9 +1,9 @@
 //! Byte-layout law: eunomia's native `Zeroable`/`Pod` markers and the safe
 //! reinterpretation surface (`bytes_of`, `cast_slice`, `from_bytes`, …) the
 //! stack marshals GPU/FFI buffers through — owned here instead of borrowed from
-//! `bytemuck`. Eunomia-owned types implement both marker vocabularies in the
-//! canonical marker module; backend-owned ABI types remain the
-//! responsibility of their backend crates.
+//! `bytemuck`. Behind the default-on `bytemuck` feature, Eunomia-owned types
+//! also implement the foreign marker vocabulary in the canonical marker module;
+//! backend-owned ABI types remain the responsibility of their backend crates.
 
 mod bytes;
 mod marker;

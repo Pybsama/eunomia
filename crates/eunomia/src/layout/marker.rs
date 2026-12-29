@@ -5,9 +5,9 @@
 //! are `unsafe` marker traits (the compiler cannot verify the layout facts they
 //! assert); every impl carries a `// SAFETY:` justification, and the scalar
 //! wrappers' `const _` size/alignment assertions ([`crate::types`]) pin the
-//! layout the impls rely on. Eunomia-owned types also implement
-//! `bytemuck::{Pod, Zeroable}` here for GPU/FFI boundaries that fix that
-//! contract.
+//! layout the impls rely on. Behind the default-on `bytemuck` feature,
+//! Eunomia-owned types also implement `bytemuck::{Pod, Zeroable}` here for
+//! GPU/FFI boundaries that fix that contract.
 
 use crate::ops::eft::DoubleWord;
 use crate::types::{Bf16, Bf4, Bf8, Complex, F16, F32, F4, F64, F8, I16, I32, I8};
@@ -83,9 +83,11 @@ macro_rules! impl_layout_markers {
         unsafe impl Zeroable for $t {}
         // SAFETY: see the `Zeroable` impl; additionally `Copy + 'static`.
         unsafe impl Pod for $t {}
+        #[cfg(feature = "bytemuck")]
         // SAFETY: the same representation proof satisfies bytemuck's marker
         // contract; the type is owned by Eunomia and layout-asserted below.
         unsafe impl bytemuck::Zeroable for $t {}
+        #[cfg(feature = "bytemuck")]
         // SAFETY: see the `bytemuck::Zeroable` impl; additionally `Copy + 'static`.
         unsafe impl bytemuck::Pod for $t {}
     )*};
@@ -119,9 +121,11 @@ impl_layout_markers!(F16, F32, F64, Bf16, Bf8, Bf4, F8, F4, I8, I16, I32);
 // pattern is valid, and it is padding-free plain-old-data, exactly when `T` is.
 unsafe impl<T: Zeroable> Zeroable for Complex<T> {}
 unsafe impl<T: Pod> Pod for Complex<T> {}
+#[cfg(feature = "bytemuck")]
 // SAFETY: `Complex<T>` is `#[repr(C)]` with two `T` fields, so its all-zero
 // pattern is valid, and it is padding-free plain-old-data, exactly when `T` is.
 unsafe impl<T: bytemuck::Zeroable> bytemuck::Zeroable for Complex<T> {}
+#[cfg(feature = "bytemuck")]
 unsafe impl<T: bytemuck::Pod> bytemuck::Pod for Complex<T> {}
 
 // Pin `DoubleWord`'s layout before its `Pod`/`Zeroable` impls.
@@ -134,6 +138,8 @@ const _: () = {
 // no padding, no invalid bit patterns, all-zeroes valid, `Copy + 'static`).
 unsafe impl Zeroable for DoubleWord {}
 unsafe impl Pod for DoubleWord {}
+#[cfg(feature = "bytemuck")]
 // SAFETY: the same representation proof satisfies bytemuck's marker contract.
 unsafe impl bytemuck::Zeroable for DoubleWord {}
+#[cfg(feature = "bytemuck")]
 unsafe impl bytemuck::Pod for DoubleWord {}

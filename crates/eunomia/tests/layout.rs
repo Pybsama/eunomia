@@ -5,7 +5,7 @@ use eunomia::layout::{
     bytes_of, bytes_of_mut, cast_slice, cast_slice_mut, from_bytes, pod_read_unaligned,
     try_cast_slice, try_cast_vec, try_from_bytes, try_pod_read_unaligned, PodCastError,
 };
-use eunomia::{Bf16, Complex32, Pod, Zeroable, F16};
+use eunomia::{Complex32, Pod, Zeroable};
 
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -200,7 +200,7 @@ fn derive_feature_controls_only_the_optional_macro_crate() {
     no_default_packages.sort_unstable();
     assert_eq!(
         no_default_packages.as_slice(),
-        ["bytemuck", "eunomia", "libm"],
+        ["eunomia", "libm"],
         "the no-default graph must contain only the native runtime dependencies:\n{no_default_tree}"
     );
 
@@ -326,12 +326,85 @@ fn pod_read_unaligned_reads_from_any_offset() {
 }
 
 #[test]
+fn bytemuck_feature_controls_only_the_foreign_bridge() {
+    fn package_names(tree: &str) -> Vec<&str> {
+        let mut names: Vec<_> = tree
+            .lines()
+            .filter_map(|line| line.split_whitespace().next())
+            .collect();
+        names.sort_unstable();
+        names
+    }
+
+    let default_tree = cargo_dependency_tree("eunomia", &[]);
+    let no_default_tree = cargo_dependency_tree("eunomia", &["--no-default-features"]);
+    let derive_tree = cargo_dependency_tree(
+        "eunomia",
+        &["--no-default-features", "--features", "derive"],
+    );
+    let bytemuck_tree = cargo_dependency_tree(
+        "eunomia",
+        &["--no-default-features", "--features", "bytemuck"],
+    );
+    let derive_bytemuck_tree = cargo_dependency_tree(
+        "eunomia",
+        &["--no-default-features", "--features", "derive,bytemuck"],
+    );
+    let rkyv_tree =
+        cargo_dependency_tree("eunomia", &["--no-default-features", "--features", "rkyv"]);
+    let serde_tree =
+        cargo_dependency_tree("eunomia", &["--no-default-features", "--features", "serde"]);
+
+    assert_eq!(package_names(&no_default_tree), ["eunomia", "libm"]);
+    assert!(
+        !derive_tree
+            .lines()
+            .any(|line| line.starts_with("bytemuck ")),
+        "the derive feature must not pull bytemuck:\n{derive_tree}"
+    );
+    assert_eq!(
+        package_names(&bytemuck_tree),
+        ["bytemuck", "eunomia", "libm"],
+        "the bytemuck configuration must contain only the bridge and runtime deps:\n{bytemuck_tree}"
+    );
+    assert!(
+        derive_bytemuck_tree
+            .lines()
+            .any(|line| line.starts_with("bytemuck ")),
+        "derive,bytemuck must include bytemuck:\n{derive_bytemuck_tree}"
+    );
+    assert!(
+        derive_bytemuck_tree
+            .lines()
+            .any(|line| line.trim() == cargo_package_line("eunomia-derive")),
+        "derive,bytemuck must resolve workspace eunomia-derive:\n{derive_bytemuck_tree}"
+    );
+
+    for tree in [
+        &default_tree,
+        &bytemuck_tree,
+        &derive_bytemuck_tree,
+        &rkyv_tree,
+        &serde_tree,
+    ] {
+        assert!(
+            !bytemuck_derive_enabled(tree),
+            "bytemuck's procedural derive feature must stay disabled:\n{tree}"
+        );
+    }
+}
+
+#[cfg(feature = "bytemuck")]
+#[test]
 fn eunomia_types_satisfy_the_bytemuck_boundary_contract() {
+    use eunomia::{Bf16, F16};
+
     fn assert_bytemuck_pod<T: bytemuck::Pod>() {}
 
     assert_bytemuck_pod::<F16>();
     assert_bytemuck_pod::<Bf16>();
     assert_bytemuck_pod::<Complex32>();
+    assert_bytemuck_pod::<eunomia::DoubleWord>();
 
     let value = F16::from_bits(0x3C00);
     assert_eq!(bytemuck::bytes_of(&value), bytes_of(&value));

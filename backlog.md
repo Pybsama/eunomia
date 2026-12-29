@@ -267,20 +267,16 @@ E-030 (aarch64 execution evidence), E-032 (recorded finding).
   kernel special-value **policy parameter**, added when coeus/hephaestus
   quantization needs them. Dep: a driving consumer (E-023 is delivered, CHANGELOG.md). Acceptance: OCP
   reference vectors match; existing IEEE-style types unchanged. ADR 0003 D3.
-- **E-026 [arch] — proposed; milestone: M-layout-derives.** Keep bytemuck
-  default-on, gate only Eunomia's foreign bytemuck impls behind a `bytemuck`
-  feature, and keep native layout operations plus `derive` independent. This is
-  a public no-default contract change and lands only as one co-evolution unit.
-  At fetched defaults, 22 consumers disable Eunomia defaults: Apollo, Athena,
-  CFDrs, Kwavers, Mnemosyne, and RITK also declare bytemuck; the other 16 do not.
-  Acceptance: default, no-default, no-default+bytemuck, and no-default+derive
-  provider graphs match ADR 0003; all 22 exact consumer candidate gates pass;
-  Electra's ordinary dependency audit passes and metadata shows only
-  Eunomia→`libm` and Aequitas→`typenum` as first-level external provider edges.
-  Its zero-external strict-transitive goal remains open.
-- **E-027 [arch] — todo; milestone: M-layout-derives.** Preserve each direct
-  bytemuck consumer's foreign-trait contract by enabling E-026 explicitly where
-  needed; lean consumers retain no feature. Dep: E-026. <a id="e-027"></a>
+- **E-026 [arch] — delivered in `0.14.0`; milestone: M-layout-derives.** `bytemuck`
+  is default-on, gating only Eunomia's foreign `bytemuck::{Pod, Zeroable}` impls
+  behind the `bytemuck` feature while native layout operations and `derive` stay
+  independent (#387; supersedes #250). `--no-default-features` resolves only
+  `["eunomia", "libm"]`; `--no-default-features --features bytemuck` resolves
+  `["bytemuck", "eunomia", "libm"]`.
+- **E-027 [arch] — in progress; milestone: M-layout-derives.** Consumer
+  co-evolution removing direct `bytemuck` usage where Eunomia's native layout
+  surface suffices: Helios (#305), CFDrs (#869), Athena (#279), Gaia (#464),
+  RITK (#1915), and Apollo (#826) PRs opened/merged ahead of `0.14.0`. Dep: E-026. <a id="e-027"></a>
   The provider derives are delivered (`eunomia-derive`, PRs #86, #87, and #247;
   [CHANGELOG.md](CHANGELOG.md), ADR 0003 D2). Hephaestus and Coeus are lean:
   neither fetched default names bytemuck in a manifest or Rust source.

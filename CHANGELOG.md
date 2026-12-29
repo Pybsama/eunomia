@@ -4,6 +4,27 @@ All notable changes to Eunomia are documented here.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-29
+
+### Breaking
+
+- [major] Gated foreign `bytemuck::{Pod, Zeroable}` impls on Eunomia's scalar
+  wrappers, `Complex<T>`, and `DoubleWord` behind a new default-on `bytemuck`
+  feature (#387, E-026; supersedes #250). Consumers that disable default
+  features now receive a runtime graph of only `eunomia` and `libm`.
+- [major] Removed `FloatElement::default_epsilon`, which clashed with
+  `RelativeEq::default_epsilon` on `f32`/`f64` under `use eunomia::*` and on
+  generics bounded by both traits (#342).
+
+### Migration
+
+- `default-features = false` consumers that require foreign
+  `bytemuck::{Pod, Zeroable}` impls on Eunomia types must opt in with
+  `features = ["bytemuck"]`. Native `eunomia::Pod`, `eunomia::Zeroable`, and
+  `eunomia::layout::*` remain available without the feature.
+- Replace `FloatElement::default_epsilon()` calls with `RealField::EPSILON`
+  (or `RelativeEq::default_epsilon()` when targeting `RelativeEq`).
+
 ## [0.13.18] - 2026-12-29
 
 ### Added
