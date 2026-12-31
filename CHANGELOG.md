@@ -4,6 +4,24 @@ All notable changes to Eunomia are documented here.
 
 ## [Unreleased]
 
+## [0.14.4] - 2026-12-31
+
+### Fixed
+
+- [patch] Raised `DoubleWord::is_normal` to `2^-968` (full 106-bit normal
+  floor) so `carried_power_product` hands off to `CarriedProduct` before
+  `DoubleWord` low-word/residual gradual underflow can silently truncate
+  precision (#373).
+- [patch] Fixed `DoubleWord::scale_binary` overflow canonicalization (`lo = 0.0`
+  instead of `(±inf, ∓inf)` yielding `NaN`), `DoubleWord` multiplication
+  signed-zero parity and overflow infinity handling (`(-0.0).powu(3) = -0.0`,
+  no `NaN` on FMA overflow), and `DoubleWord::signum` / `binary_exponent`
+  detection of non-finite `lo` words (#373).
+- [patch] Rejected non-finite mismatches (finite vs `±∞`, `+∞` vs `-∞`) across
+  all `Tol` variants in `CloseComparable` / `assert_close!` (fixing
+  `Tol::eps_scaled` and `Tol::abs(f64::INFINITY)` falsely accepting `1.0` vs
+  `+∞`) (#326).
+
 ## [0.14.3] - 2026-12-30
 
 ### Added

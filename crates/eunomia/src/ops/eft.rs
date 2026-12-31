@@ -275,8 +275,15 @@ impl DoubleWord {
     #[inline(always)]
     #[must_use]
     pub fn scale_binary(self, exponent: i32) -> Self {
+        if self.hi.is_nan() || self.lo.is_nan() {
+            return Self::NAN;
+        }
+        let hi = libm::scalbn(self.hi, exponent);
+        if !hi.is_finite() {
+            return Self { hi, lo: 0.0 };
+        }
         Self {
-            hi: libm::scalbn(self.hi, exponent),
+            hi,
             lo: libm::scalbn(self.lo, exponent),
         }
     }
@@ -294,6 +301,10 @@ impl DoubleWord {
     #[inline(always)]
     #[must_use]
     pub fn mul_f64(self, rhs: f64) -> Self {
+        let p = self.hi * rhs;
+        if !p.is_finite() || p == 0.0 {
+            return mul_nonfinite_or_zero(self, Self::from_f64(rhs), p);
+        }
         let (p, e) = two_prod(self.hi, rhs);
         let (hi, lo) = fast_two_sum(p, fast_mul_add(self.lo, rhs, e));
         Self { hi, lo }
@@ -366,11 +377,28 @@ impl Sub for DoubleWord {
     }
 }
 
+#[cold]
+#[inline(never)]
+fn mul_nonfinite_or_zero(lhs: DoubleWord, rhs: DoubleWord, p: f64) -> DoubleWord {
+    if lhs.is_nan()
+        || rhs.is_nan()
+        || p.is_nan()
+        || (p == 0.0 && (!lhs.is_finite() || !rhs.is_finite()))
+    {
+        return DoubleWord::NAN;
+    }
+    DoubleWord { hi: p, lo: 0.0 }
+}
+
 impl Mul for DoubleWord {
     type Output = Self;
 
     #[inline(always)]
     fn mul(self, rhs: Self) -> Self {
+        let p = self.hi * rhs.hi;
+        if !p.is_finite() || p == 0.0 {
+            return mul_nonfinite_or_zero(self, rhs, p);
+        }
         let (p, e) = two_prod(self.hi, rhs.hi);
         let (hi, lo) = fast_two_sum(p, e + (self.hi * rhs.lo + self.lo * rhs.hi));
         Self { hi, lo }

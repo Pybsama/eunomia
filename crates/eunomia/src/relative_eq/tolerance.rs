@@ -200,6 +200,13 @@ pub(super) fn check_float(
     if got == want {
         return Ok(());
     }
+    if !got.is_finite() || !want.is_finite() {
+        return Err(CloseMismatch {
+            diff: f64::INFINITY,
+            bound: 0.0,
+            ulp: None,
+        });
+    }
     let diff = (got - want).abs();
     match spec.tol {
         Tol::Abs(abs) => {
@@ -250,13 +257,6 @@ pub(super) fn check_float(
             }
         }
         Tol::Ulps(limit) => {
-            if got.is_infinite() || want.is_infinite() {
-                return Err(CloseMismatch {
-                    diff,
-                    bound: limit as f64,
-                    ulp: None,
-                });
-            }
             let dist = ulp_dist.unwrap_or(u64::MAX);
             if dist <= limit {
                 Ok(())

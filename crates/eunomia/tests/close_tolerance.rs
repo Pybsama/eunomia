@@ -93,3 +93,37 @@ fn slice_close_reports_index_and_label() {
 fn nan_fails_without_nan_equal() {
     assert_close!(f64::NAN, f64::NAN, Tol::abs(1.0));
 }
+
+#[test]
+fn nonfinite_mismatches_are_rejected_across_all_tolerances() {
+    // Matching infinities succeed.
+    assert_close!(f64::INFINITY, f64::INFINITY, Tol::eps_scaled(1.0));
+    assert_close!(f64::NEG_INFINITY, f64::NEG_INFINITY, Tol::abs(0.0));
+
+    // Finite vs infinity and opposite infinities must fail under every Tol variant.
+    let tols = [
+        Tol::abs(1.0),
+        Tol::abs(f64::INFINITY),
+        Tol::rel(1.0, 1.0),
+        Tol::eps_scaled(1.0),
+        Tol::eps_floor(1.0, 0.0),
+        Tol::op_count(1),
+        Tol::ulps(u64::MAX),
+    ];
+    for tol in tols {
+        assert!(
+            1.0_f64.check_close(f64::INFINITY, tol.into()).is_err(),
+            "1.0 vs +inf unexpectedly passed under {tol:?}"
+        );
+        assert!(
+            f64::INFINITY.check_close(1.0_f64, tol.into()).is_err(),
+            "+inf vs 1.0 unexpectedly passed under {tol:?}"
+        );
+        assert!(
+            f64::NEG_INFINITY
+                .check_close(f64::INFINITY, tol.into())
+                .is_err(),
+            "-inf vs +inf unexpectedly passed under {tol:?}"
+        );
+    }
+}

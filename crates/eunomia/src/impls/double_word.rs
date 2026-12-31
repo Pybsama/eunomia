@@ -369,6 +369,11 @@ impl NumericElement for DoubleWord {
 
 impl RealElement for DoubleWord {}
 
+/// Smallest magnitude (`2^-968`) where a 106-bit [`DoubleWord`] retains full
+/// normal precision without subnormal rounding in its low word or `two_prod`
+/// residuals.
+const DOUBLE_WORD_MIN_NORMAL: f64 = f64::from_bits((1023 - 968) << 52);
+
 impl FloatElement for DoubleWord {
     type Accumulator = Self;
 
@@ -389,12 +394,14 @@ impl FloatElement for DoubleWord {
 
     #[inline]
     fn is_normal(self) -> bool {
-        self.hi.is_normal() && (self.hi + self.lo).is_normal()
+        self.is_finite()
+            && self.hi.abs() >= DOUBLE_WORD_MIN_NORMAL
+            && (self.hi + self.lo).abs() >= DOUBLE_WORD_MIN_NORMAL
     }
 
     #[inline]
     fn signum(self) -> Self {
-        if self.hi.is_nan() {
+        if self.is_nan() {
             Self::NAN
         } else {
             Self::from_f64(libm::copysign(1.0, self.hi))
@@ -403,7 +410,7 @@ impl FloatElement for DoubleWord {
 
     #[inline]
     fn binary_exponent(self) -> Option<i32> {
-        if self.hi.is_finite() && self.hi != 0.0 {
+        if self.is_finite() && self.hi != 0.0 {
             Some(libm::ilogb(self.hi))
         } else {
             None
