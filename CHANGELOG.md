@@ -4,6 +4,15 @@ All notable changes to Eunomia are documented here.
 
 ## [Unreleased]
 
+## [0.14.6] - 2026-12-31
+
+### Fixed
+
+- [patch] Fixed non-termination in `BigFloat::tanh`, `Complex<BigFloat>::tan`, and `Complex<BigFloat>::tanh` near `EMAX` (`|x| >= 2^(EMAX - 1)`) by guarding non-finite inputs in `exp_raw`/`expm1_small_raw`/`sincos_raw` and avoiding `2x` overflow (#393).
+- [patch] Fixed non-termination in `Complex<BigFloat>::pow` and `powi` on exact rounding midpoints (e.g. `(1 + 2^-27 i)^2` at 53 bits, `(3 + 4i)^1.5` at 3 bits) and overflow/underflow scales via scaled integer exponentiation and exact Gaussian-dyadic `BigInt` fallback (#393).
+- [patch] Fixed `Complex<BigFloat>::pow` Ziv error certification when `Im(w * ln(z))` is close to a multiple of `π/2` (fixing ~180-bit inaccuracy at 256 bits on `2^(i·π/ln 2)`), and aligned `pow` special-value and signed-zero rules with GNU MPC 1.4.1 (#393).
+- [patch] Fixed MPFR round-to-nearest-even underflow rounding at `EMIN - 1`, `BigFloat::asinh` underflow at `EMIN`, unclipped `sum_of_two_products` overflow cancellation in `Complex<BigFloat>` multiplication, C99 Annex G.5.1 `(±∞, ±∞) / finite` division, and extreme-ratio underflow/binade-midpoint rounding in `Complex<BigFloat>` `div` and `sqrt` (#393).
+
 ## [0.14.5] - 2026-12-31
 
 ### Added
