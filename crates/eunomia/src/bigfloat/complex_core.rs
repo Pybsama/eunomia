@@ -68,7 +68,7 @@ impl Complex<BigFloat> {
 
     /// Construct from a pair of `f64` values rounded to shared precision `prec`.
     #[must_use]
-    pub fn from_f64_pair(re: f64, im: f64, prec: u32) -> Self {
+    pub fn from_re_im(re: f64, im: f64, prec: u32) -> Self {
         let p = BigFloat::clamp_prec(prec);
         Self::new(BigFloat::from_f64(re, p), BigFloat::from_f64(im, p))
     }

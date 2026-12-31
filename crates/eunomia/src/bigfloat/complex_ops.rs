@@ -269,7 +269,7 @@ fn div_component_exact(
         }
         if extra > p.saturating_mul(2).saturating_add(128) {
             // Exact rational fallback for an exact rational midpoint.
-            return div_component_rational(u, v, s, t, sub, br, bi, scale, p);
+            return div_component_rational([u, v, s, t], sub, [br, bi], scale, p);
         }
         extra = extra.saturating_mul(2);
     }
@@ -277,15 +277,10 @@ fn div_component_exact(
 
 /// Exact integer-ratio fallback when `(u*v ± s*t)/(br^2 + bi^2)` lands on an
 /// exact rounding midpoint.
-#[allow(clippy::too_many_arguments)]
 fn div_component_rational(
-    u: &BigFloat,
-    v: &BigFloat,
-    s: &BigFloat,
-    t: &BigFloat,
+    [u, v, s, t]: [&BigFloat; 4],
     sub: bool,
-    br: &BigFloat,
-    bi: &BigFloat,
+    [br, bi]: [&BigFloat; 2],
     scale: i64,
     p: u32,
 ) -> BigFloat {

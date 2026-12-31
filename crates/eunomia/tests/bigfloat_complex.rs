@@ -42,7 +42,7 @@ fn shared_runtime_precision_construction_and_readback() {
         assert_eq!(z.parts_precision(), (prec, prec));
         assert!(z.has_shared_precision());
 
-        let z2 = Complex::from_f64_pair(0.25, -0.5, prec);
+        let z2 = Complex::from_re_im(0.25, -0.5, prec);
         assert_eq!(z2.precision(), prec);
         assert!(z2.has_shared_precision());
 
@@ -267,7 +267,7 @@ fn mpc_1_4_1_golden_elementary_vectors_53_113_256() {
     ];
 
     for &(op, prec, re_hex, im_hex) in UNARY {
-        let z = Complex::from_f64_pair(0.25, -0.5, prec);
+        let z = Complex::from_re_im(0.25, -0.5, prec);
         let out = match op {
             "exp" => z.exp(),
             "ln" => z.ln(),
@@ -330,8 +330,8 @@ fn mpc_1_4_1_golden_binary_and_scalar_vectors_53_113_256() {
         ),
     ];
     for &(op, prec, re_hex, im_hex) in BINARY {
-        let a = Complex::from_f64_pair(0.25, -0.5, prec);
-        let b = Complex::from_f64_pair(-2.0, 0.75, prec);
+        let a = Complex::from_re_im(0.25, -0.5, prec);
+        let b = Complex::from_re_im(-2.0, 0.75, prec);
         let out = match op {
             "add" => &a + &b,
             "sub" => &a - &b,
@@ -360,7 +360,7 @@ fn mpc_1_4_1_golden_binary_and_scalar_vectors_53_113_256() {
         ),
     ];
     for &(op, prec, hex) in SCALAR {
-        let z = Complex::from_f64_pair(-2.0, 0.75, prec);
+        let z = Complex::from_re_im(-2.0, 0.75, prec);
         let val = if op == "abs" { z.abs() } else { z.arg() };
         assert_hex_eq(&val, hex, prec, op);
     }

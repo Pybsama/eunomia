@@ -52,7 +52,7 @@ pub(crate) fn round_to_bigint(x: &BigFloat) -> BigInt {
                 let shift = (p - *exp) as usize;
                 let mut q = shr_mag(sig, shift);
                 if super::limbs::get_bit(sig, shift - 1) {
-                    q = super::limbs::add_u32(&q, 1);
+                    q = super::limbs::add_limb(&q, 1);
                 }
                 BigInt::from_parts(*neg, q)
             }
@@ -62,7 +62,7 @@ pub(crate) fn round_to_bigint(x: &BigFloat) -> BigInt {
 
 /// Convert a small finite [`BigFloat`] to nearest `i64`, returning `None` if
 /// `|x| >= 2^61`.
-fn round_to_i64_checked(x: &BigFloat) -> Option<i64> {
+fn round_to_checked_int(x: &BigFloat) -> Option<i64> {
     let Kind::Finite { neg, sig, exp } = &x.kind else {
         return Some(0);
     };
@@ -161,7 +161,7 @@ pub(crate) fn exp_raw(x: &BigFloat, w: u32) -> BigFloat {
     let w_red = w.saturating_add(extra_k);
     let ln2 = ln_2_raw(w_red);
     let q = x.div_prec(&ln2, 80);
-    let Some(k) = round_to_i64_checked(&q) else {
+    let Some(k) = round_to_checked_int(&q) else {
         return if x.is_sign_negative() {
             BigFloat::zero(w)
         } else {

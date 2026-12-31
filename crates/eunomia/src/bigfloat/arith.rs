@@ -42,7 +42,7 @@ impl BigFloat {
                     sig: sb,
                     exp: eb,
                 },
-            ) => add_finite(*na, sa, self.prec, *ea, *nb, sb, rhs.prec, *eb, p),
+            ) => add_finite((*na, sa, self.prec, *ea), (*nb, sb, rhs.prec, *eb), p),
         }
     }
 
@@ -215,18 +215,9 @@ impl BigFloat {
 }
 
 /// Correctly rounded addition of two finite nonzero `BigFloat` operands.
-#[allow(clippy::too_many_arguments)]
-fn add_finite(
-    na: bool,
-    sa: &[u32],
-    pa: u32,
-    ea: i64,
-    nb: bool,
-    sb: &[u32],
-    pb: u32,
-    eb: i64,
-    prec: u32,
-) -> BigFloat {
+fn add_finite(a: (bool, &[u32], u32, i64), b: (bool, &[u32], u32, i64), prec: u32) -> BigFloat {
+    let (na, sa, pa, ea) = a;
+    let (nb, sb, pb, eb) = b;
     // Order so `|first| >= |second|`.
     let (na, sa, pa, ea, nb, sb, pb, eb) = match BigFloat::cmp_finite_mag(sa, pa, ea, sb, pb, eb) {
         Ordering::Less => (nb, sb, pb, eb, na, sa, pa, ea),

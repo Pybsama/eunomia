@@ -6,19 +6,19 @@ use alloc::vec::Vec;
 
 use crate::exact::bigint::{add_mag, shl_mag, sub_mag};
 
-use super::limbs::{div_rem_u32, mul_u32};
+use super::limbs::{div_rem_limb, mul_limb};
 use super::BigFloat;
 
 /// Fixed-point `floor(2^scale_bits * atan(1 / m))` for `m >= 2` with `m^2 < 2^32`.
 fn atan_inv_fixed(m: u32, scale_bits: usize) -> Vec<u32> {
     let m2 = m * m;
     let one = shl_mag(&[1], scale_bits);
-    let (mut power, _) = div_rem_u32(&one, m);
+    let (mut power, _) = div_rem_limb(&one, m);
     let mut sum = Vec::new();
     let mut k = 0_u32;
     while !power.is_empty() {
         let denom = 2 * k + 1;
-        let (term, _) = div_rem_u32(&power, denom);
+        let (term, _) = div_rem_limb(&power, denom);
         if term.is_empty() {
             break;
         }
@@ -27,7 +27,7 @@ fn atan_inv_fixed(m: u32, scale_bits: usize) -> Vec<u32> {
         } else {
             sum = sub_mag(&sum, &term);
         }
-        (power, _) = div_rem_u32(&power, m2);
+        (power, _) = div_rem_limb(&power, m2);
         k += 1;
     }
     sum
@@ -37,17 +37,17 @@ fn atan_inv_fixed(m: u32, scale_bits: usize) -> Vec<u32> {
 fn atanh_inv_fixed(m: u32, scale_bits: usize) -> Vec<u32> {
     let m2 = m * m;
     let one = shl_mag(&[1], scale_bits);
-    let (mut power, _) = div_rem_u32(&one, m);
+    let (mut power, _) = div_rem_limb(&one, m);
     let mut sum = Vec::new();
     let mut k = 0_u32;
     while !power.is_empty() {
         let denom = 2 * k + 1;
-        let (term, _) = div_rem_u32(&power, denom);
+        let (term, _) = div_rem_limb(&power, denom);
         if term.is_empty() {
             break;
         }
         sum = add_mag(&sum, &term);
-        (power, _) = div_rem_u32(&power, m2);
+        (power, _) = div_rem_limb(&power, m2);
         k += 1;
     }
     sum
@@ -60,10 +60,10 @@ fn atanh_inv_fixed(m: u32, scale_bits: usize) -> Vec<u32> {
 pub(crate) fn pi_raw(w: u32) -> BigFloat {
     let p = BigFloat::clamp_prec(w);
     let scale = p as usize + 32;
-    let t1 = mul_u32(&atan_inv_fixed(57, scale), 44);
-    let t2 = mul_u32(&atan_inv_fixed(239, scale), 7);
-    let t3 = mul_u32(&atan_inv_fixed(682, scale), 12);
-    let t4 = mul_u32(&atan_inv_fixed(12_943, scale), 24);
+    let t1 = mul_limb(&atan_inv_fixed(57, scale), 44);
+    let t2 = mul_limb(&atan_inv_fixed(239, scale), 7);
+    let t3 = mul_limb(&atan_inv_fixed(682, scale), 12);
+    let t4 = mul_limb(&atan_inv_fixed(12_943, scale), 24);
     let pos = add_mag(&add_mag(&t1, &t2), &t4);
     let quarter_pi = sub_mag(&pos, &t3);
     BigFloat::round_dyadic(false, &quarter_pi, 2 - scale as i64, p, false)
@@ -76,9 +76,9 @@ pub(crate) fn pi_raw(w: u32) -> BigFloat {
 pub(crate) fn ln_2_raw(w: u32) -> BigFloat {
     let p = BigFloat::clamp_prec(w);
     let scale = p as usize + 32;
-    let t1 = mul_u32(&atanh_inv_fixed(26, scale), 18);
-    let t2 = mul_u32(&atanh_inv_fixed(4801, scale), 2);
-    let t3 = mul_u32(&atanh_inv_fixed(8749, scale), 8);
+    let t1 = mul_limb(&atanh_inv_fixed(26, scale), 18);
+    let t2 = mul_limb(&atanh_inv_fixed(4801, scale), 2);
+    let t3 = mul_limb(&atanh_inv_fixed(8749, scale), 8);
     let pos = add_mag(&t1, &t3);
     let ln2 = sub_mag(&pos, &t2);
     BigFloat::round_dyadic(false, &ln2, -(scale as i64), p, false)

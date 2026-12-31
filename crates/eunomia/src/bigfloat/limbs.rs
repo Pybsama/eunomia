@@ -61,7 +61,7 @@ pub(crate) fn has_any_bit_below(a: &[u32], bit: usize) -> bool {
 }
 
 /// Add a single `u32` limb to magnitude `a`.
-pub(crate) fn add_u32(a: &[u32], rhs: u32) -> Vec<u32> {
+pub(crate) fn add_limb(a: &[u32], rhs: u32) -> Vec<u32> {
     if rhs == 0 {
         return trim(a.to_vec());
     }
@@ -79,7 +79,7 @@ pub(crate) fn add_u32(a: &[u32], rhs: u32) -> Vec<u32> {
 }
 
 /// Multiply magnitude `a` by a single `u32` limb `rhs`.
-pub(crate) fn mul_u32(a: &[u32], rhs: u32) -> Vec<u32> {
+pub(crate) fn mul_limb(a: &[u32], rhs: u32) -> Vec<u32> {
     if a.is_empty() || rhs == 0 {
         return Vec::new();
     }
@@ -98,7 +98,7 @@ pub(crate) fn mul_u32(a: &[u32], rhs: u32) -> Vec<u32> {
 }
 
 /// Divide magnitude `num` by a nonzero `u32` limb `den`, returning `(q, r)`.
-pub(crate) fn div_rem_u32(num: &[u32], den: u32) -> (Vec<u32>, u32) {
+pub(crate) fn div_rem_limb(num: &[u32], den: u32) -> (Vec<u32>, u32) {
     debug_assert!(den != 0);
     let d = u64::from(den);
     let mut q = vec![0_u32; num.len()];
@@ -129,7 +129,7 @@ pub(crate) fn div_rem_fast(num: &[u32], den: &[u32]) -> (Vec<u32>, Vec<u32>) {
         Ordering::Greater => {}
     }
     if dl == 1 {
-        let (q, r) = div_rem_u32(num, den[0]);
+        let (q, r) = div_rem_limb(num, den[0]);
         let rv = if r == 0 { Vec::new() } else { vec![r] };
         return (q, rv);
     }

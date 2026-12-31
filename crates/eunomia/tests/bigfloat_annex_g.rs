@@ -32,31 +32,31 @@ fn assert_complex_hex(
 fn annex_g_signed_zeros_and_branch_cuts() {
     for prec in [53_u32, 113, 256] {
         // sqrt(-4 - 0i) = +0 - 2i and sqrt(-4 + 0i) = +0 + 2i
-        let s_neg = Complex::from_f64_pair(-4.0, -0.0, prec).sqrt();
+        let s_neg = Complex::from_re_im(-4.0, -0.0, prec).sqrt();
         assert!(s_neg.re.same_bits(&BigFloat::zero(prec)));
         assert!(s_neg.im.same_bits(&BigFloat::from_i64(-2, prec)));
 
-        let s_pos = Complex::from_f64_pair(-4.0, 0.0, prec).sqrt();
+        let s_pos = Complex::from_re_im(-4.0, 0.0, prec).sqrt();
         assert!(s_pos.re.same_bits(&BigFloat::zero(prec)));
         assert!(s_pos.im.same_bits(&BigFloat::from_i64(2, prec)));
 
         // arg over all four signed-zero combinations
         let pi = BigFloat::pi(prec);
-        assert!(Complex::from_f64_pair(0.0, 0.0, prec)
+        assert!(Complex::from_re_im(0.0, 0.0, prec)
             .arg()
             .same_bits(&BigFloat::zero(prec)));
-        assert!(Complex::from_f64_pair(0.0, -0.0, prec)
+        assert!(Complex::from_re_im(0.0, -0.0, prec)
             .arg()
             .same_bits(&BigFloat::neg_zero(prec)));
-        assert!(Complex::from_f64_pair(-0.0, 0.0, prec).arg().same_bits(&pi));
-        assert!(Complex::from_f64_pair(-0.0, -0.0, prec)
+        assert!(Complex::from_re_im(-0.0, 0.0, prec).arg().same_bits(&pi));
+        assert!(Complex::from_re_im(-0.0, -0.0, prec)
             .arg()
             .same_bits(&pi.neg_exact()));
 
         // Branch cuts on inverse functions for both sides of zero
         let hp = BigFloat::frac_pi_2(prec);
-        let neg_two_p = Complex::from_f64_pair(-2.0, 0.0, prec);
-        let neg_two_m = Complex::from_f64_pair(-2.0, -0.0, prec);
+        let neg_two_p = Complex::from_re_im(-2.0, 0.0, prec);
+        let neg_two_m = Complex::from_re_im(-2.0, -0.0, prec);
         assert!(neg_two_p.acosh().im.same_bits(&pi));
         assert!(neg_two_m.acosh().im.same_bits(&pi.neg_exact()));
         assert!(neg_two_p.atanh().im.same_bits(&hp));
@@ -66,22 +66,22 @@ fn annex_g_signed_zeros_and_branch_cuts() {
         assert!(neg_two_p.acos().im.is_sign_negative());
         assert!(neg_two_m.acos().im.is_sign_positive());
 
-        let imag_p = Complex::from_f64_pair(0.0, 2.0, prec);
-        let imag_m = Complex::from_f64_pair(-0.0, 2.0, prec);
+        let imag_p = Complex::from_re_im(0.0, 2.0, prec);
+        let imag_m = Complex::from_re_im(-0.0, 2.0, prec);
         assert!(imag_p.atan().re.same_bits(&hp));
         assert!(imag_m.atan().re.same_bits(&hp.neg_exact()));
         assert!(imag_p.asinh().re.is_sign_positive());
         assert!(imag_m.asinh().re.is_sign_negative());
 
         // conj and proj (C99 Annex G cproj)
-        let c = Complex::from_f64_pair(3.0, -0.0, prec).conj();
+        let c = Complex::from_re_im(3.0, -0.0, prec).conj();
         assert!(c.re.same_bits(&BigFloat::from_i64(3, prec)));
         assert!(c.im.same_bits(&BigFloat::zero(prec)));
 
-        let pr = Complex::from_f64_pair(f64::NEG_INFINITY, -0.0, prec).proj();
+        let pr = Complex::from_re_im(f64::NEG_INFINITY, -0.0, prec).proj();
         assert!(pr.re.same_bits(&BigFloat::infinity(prec)));
         assert!(pr.im.same_bits(&BigFloat::neg_zero(prec)));
-        let pr_nan = Complex::from_f64_pair(f64::NAN, f64::INFINITY, prec).proj();
+        let pr_nan = Complex::from_re_im(f64::NAN, f64::INFINITY, prec).proj();
         assert!(pr_nan.re.same_bits(&BigFloat::infinity(prec)));
         assert!(pr_nan.im.same_bits(&BigFloat::zero(prec)));
     }
@@ -101,7 +101,7 @@ fn annex_g_signed_zeros_and_branch_cuts() {
         ),
     ];
     for &(prec, re_hex, im_hex) in ASIN_TWO {
-        let out = Complex::from_f64_pair(2.0, 0.0, prec).asin();
+        let out = Complex::from_re_im(2.0, 0.0, prec).asin();
         assert_complex_hex(&out, re_hex, im_hex, prec, "asin(2+0i)");
         assert!((out.im.to_f64() - 1.316_957_896_924_816_8).abs() < 1e-15);
     }
@@ -140,7 +140,7 @@ fn axis_aligned_diagonal_and_boundary_inputs_terminate() {
             (2.0_f64.powi(50), 2.0_f64.powi(-50)),
         ];
         for (x, y) in axis_inputs {
-            let z = Complex::from_f64_pair(x, y, prec);
+            let z = Complex::from_re_im(x, y, prec);
             let _ = (
                 z.exp(),
                 z.ln(),
@@ -166,21 +166,21 @@ fn axis_aligned_diagonal_and_boundary_inputs_terminate() {
                 let r = z.powf(BigFloat::from_f64(exp_re, prec));
                 assert_eq!(r.precision(), prec);
             }
-            let r_i = z.pow(Complex::from_f64_pair(0.0, 1.0, prec));
+            let r_i = z.pow(Complex::from_re_im(0.0, 1.0, prec));
             assert_eq!(r_i.precision(), prec);
         }
 
         // Exact sqrt(-4 - 0i) == (-4 - 0i)^0.5 == +0 - 2i
-        let p_half = Complex::from_f64_pair(-4.0, -0.0, prec).powf(BigFloat::from_f64(0.5, prec));
+        let p_half = Complex::from_re_im(-4.0, -0.0, prec).powf(BigFloat::from_f64(0.5, prec));
         assert!(p_half.re.same_bits(&BigFloat::zero(prec)));
         assert!(p_half.im.same_bits(&BigFloat::from_i64(-2, prec)));
 
         // Compound assignment operators on Complex<BigFloat>
-        let mut acc = Complex::from_f64_pair(2.0, 3.0, prec);
-        acc += Complex::from_f64_pair(1.0, -1.0, prec);
-        acc -= Complex::from_f64_pair(1.0, 0.0, prec);
-        acc *= Complex::from_f64_pair(0.0, 1.0, prec);
-        acc /= Complex::from_f64_pair(0.0, 1.0, prec);
-        assert_eq!(acc, Complex::from_f64_pair(2.0, 2.0, prec));
+        let mut acc = Complex::from_re_im(2.0, 3.0, prec);
+        acc += Complex::from_re_im(1.0, -1.0, prec);
+        acc -= Complex::from_re_im(1.0, 0.0, prec);
+        acc *= Complex::from_re_im(0.0, 1.0, prec);
+        acc /= Complex::from_re_im(0.0, 1.0, prec);
+        assert_eq!(acc, Complex::from_re_im(2.0, 2.0, prec));
     }
 }
