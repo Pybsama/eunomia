@@ -657,10 +657,10 @@ fn exact_zero_tail_consumes_each_factor_once_and_preserves_parity() {
 
 fn sign_widening_witness<T: FloatElement>(value: T) {
     if value.is_finite() && !value.is_nan() {
-        let expected = if value.signum() != T::ONE {
-            T::from_f32(-0.0)
-        } else {
+        let expected = if value.signum() == T::ONE {
             T::ZERO
+        } else {
+            T::from_f32(-0.0)
         };
         let actual = carried_power_product(T::ZERO, [(value, 1)]);
         assert_eq!(actual.to_f64().to_bits(), expected.to_f64().to_bits());
