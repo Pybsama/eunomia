@@ -4,6 +4,20 @@ All notable changes to Eunomia are documented here.
 
 ## [Unreleased]
 
+## [0.14.3] - 2026-12-30
+
+### Added
+
+- [minor] Added `FloatElement::is_normal` across all floating-point formats
+  (including exact encoded bit classification for `F16`, `Bf16`, `Bf8`, `Bf4`,
+  `F8`, `F4`, and `DoubleWord`) and `FloatElement::powu` exposing the full
+  `u32` unsigned integer power schedule (#373).
+- [minor] Generalized the private exponent-carried power helper into public
+  `CarriedFinite<T>` (checked `i64` binary exponent), `CarriedProduct<T>`
+  (explicit zero/sign-parity/nonfinite/exponent-overflow contract), and
+  allocation-free `carried_power_product` with normal-range fast-path fallback
+  (#373, unblocks `prometheus#131`).
+
 ## [0.14.2] - 2026-12-30
 
 ### Added
