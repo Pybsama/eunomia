@@ -4,6 +4,16 @@ All notable changes to Eunomia are documented here.
 
 ## [Unreleased]
 
+## [0.14.7] - 2026-12-31
+
+### Performance
+
+- [patch] Optimize the established exact-zero carried-power-product tail through
+  sign and nonfinite classification only, without evaluating additional powers
+  or normalizing carried values. Keep the ordinary inlined path unchanged;
+  preserve signed zeros, nonfinite and exponent-overflow behavior, iterator
+  exhaustion, and existing zero-power normalization (#404; prometheus#130).
+
 ## [0.14.6] - 2026-12-31
 
 ### Fixed
