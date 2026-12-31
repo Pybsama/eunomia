@@ -51,6 +51,9 @@ pub(in crate::types::complex) fn product<T: Any>(operands: &mut [Complex<T>; 2])
     // product pays a single type check. The reduced formats match no arm and
     // take the same formula in the operator. The integer arms widen so that
     // an intermediate product cannot overflow when the result fits.
+    if super::dispatch::for_component_ref(operands, crate::bigfloat::complex_ops::mul_complex) {
+        return true;
+    }
     first_component!(
         operands,
         scalar_product::<f64>,

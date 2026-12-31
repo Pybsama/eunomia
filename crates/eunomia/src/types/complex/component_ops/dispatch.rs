@@ -38,6 +38,24 @@ pub(super) fn for_component<T: Any, C: Any + Copy>(
     true
 }
 
+/// Non-`Copy` counterpart of [`for_component`] for heap-backed component types
+/// such as [`BigFloat`](crate::BigFloat).
+#[inline(always)]
+pub(super) fn for_component_ref<T: Any, C: Any>(
+    operands: &mut [Complex<T>; 2],
+    kernel: fn(&Complex<C>, &Complex<C>) -> Complex<C>,
+) -> bool {
+    if const { size_of::<C>() != size_of::<T>() } {
+        return false;
+    }
+    let erased: &mut dyn Any = operands;
+    let Some([left, right]) = erased.downcast_mut::<[Complex<C>; 2]>() else {
+        return false;
+    };
+    *left = kernel(left, right);
+    true
+}
+
 /// Whether the first kernel whose component type matches ran (its result in
 /// `operands[0]`). Use it as the whole body of a dispatch function: each arm
 /// is an early `return`, so the arms after the match cost nothing. An

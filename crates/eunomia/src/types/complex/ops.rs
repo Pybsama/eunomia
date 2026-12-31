@@ -140,31 +140,31 @@ impl<T: Sub<Output = T>> Sub<T> for Complex<T> {
 
 /// Compound assignment by a real scalar (`*= s`, `/= s`, `+= s`, `-= s`),
 /// forwarding to the by-value scalar operators above (`num_complex` parity).
-impl<T: Mul<Output = T> + Clone + Copy> MulAssign<T> for Complex<T> {
+impl<T: Mul<Output = T> + Clone> MulAssign<T> for Complex<T> {
     #[inline(always)]
     fn mul_assign(&mut self, rhs: T) {
-        *self = *self * rhs;
+        *self = self.clone() * rhs;
     }
 }
 
-impl<T: Div<Output = T> + Clone + Copy> DivAssign<T> for Complex<T> {
+impl<T: Div<Output = T> + Clone> DivAssign<T> for Complex<T> {
     #[inline(always)]
     fn div_assign(&mut self, rhs: T) {
-        *self = *self / rhs;
+        *self = self.clone() / rhs;
     }
 }
 
-impl<T: Add<Output = T> + Copy> AddAssign<T> for Complex<T> {
+impl<T: Add<Output = T> + Clone> AddAssign<T> for Complex<T> {
     #[inline(always)]
     fn add_assign(&mut self, rhs: T) {
-        *self = *self + rhs;
+        *self = self.clone() + rhs;
     }
 }
 
-impl<T: Sub<Output = T> + Copy> SubAssign<T> for Complex<T> {
+impl<T: Sub<Output = T> + Clone> SubAssign<T> for Complex<T> {
     #[inline(always)]
     fn sub_assign(&mut self, rhs: T) {
-        *self = *self - rhs;
+        *self = self.clone() - rhs;
     }
 }
 
@@ -173,41 +173,41 @@ impl<T: Sub<Output = T> + Copy> SubAssign<T> for Complex<T> {
 /// by-value counterpart is.
 impl<T> AddAssign for Complex<T>
 where
-    Complex<T>: Add<Output = Complex<T>> + Copy,
+    Complex<T>: Add<Output = Complex<T>> + Clone,
 {
     #[inline(always)]
     fn add_assign(&mut self, rhs: Self) {
-        *self = *self + rhs;
+        *self = self.clone() + rhs;
     }
 }
 
 impl<T> SubAssign for Complex<T>
 where
-    Complex<T>: Sub<Output = Complex<T>> + Copy,
+    Complex<T>: Sub<Output = Complex<T>> + Clone,
 {
     #[inline(always)]
     fn sub_assign(&mut self, rhs: Self) {
-        *self = *self - rhs;
+        *self = self.clone() - rhs;
     }
 }
 
 impl<T> MulAssign for Complex<T>
 where
-    Complex<T>: Mul<Output = Complex<T>> + Copy,
+    Complex<T>: Mul<Output = Complex<T>> + Clone,
 {
     #[inline(always)]
     fn mul_assign(&mut self, rhs: Self) {
-        *self = *self * rhs;
+        *self = self.clone() * rhs;
     }
 }
 
 impl<T> DivAssign for Complex<T>
 where
-    Complex<T>: Div<Output = Complex<T>> + Copy,
+    Complex<T>: Div<Output = Complex<T>> + Clone,
 {
     #[inline(always)]
     fn div_assign(&mut self, rhs: Self) {
-        *self = *self / rhs;
+        *self = self.clone() / rhs;
     }
 }
 

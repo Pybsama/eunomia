@@ -407,27 +407,27 @@ impl<T: RealField> ComplexField for Complex<T> {
     }
     #[inline]
     fn sqrt(self) -> Self {
-        Complex::sqrt(self)
+        Complex::<T>::sqrt(self)
     }
     #[inline]
     fn exp(self) -> Self {
-        Complex::exp(self)
+        Complex::<T>::exp(self)
     }
     #[inline]
     fn ln(self) -> Self {
-        Complex::ln(self)
+        Complex::<T>::ln(self)
     }
     #[inline]
     fn powf(self, n: T) -> Self {
-        Complex::powf(self, n)
+        Complex::<T>::powf(self, n)
     }
     #[inline]
     fn sin(self) -> Self {
-        Complex::sin(self)
+        Complex::<T>::sin(self)
     }
     #[inline]
     fn cos(self) -> Self {
-        Complex::cos(self)
+        Complex::<T>::cos(self)
     }
 }
 
