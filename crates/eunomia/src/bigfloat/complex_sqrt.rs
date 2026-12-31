@@ -8,6 +8,7 @@ use crate::exact::bigint::{add_mag, shl_mag, sub_mag};
 use crate::types::Complex;
 
 use super::complex_core::hypot_finite_exact;
+use super::limbs::has_any_bit_below;
 use super::{BigFloat, Kind};
 
 /// Exact midpoint decision for `sqrt(x + iy)` component `a`:
@@ -33,15 +34,28 @@ fn sqrt_component_exact_midpoint(
         .partial_cmp(&lo.abs())
         .unwrap_or(Ordering::Equal);
     let (mid_sig, mid_exp2, lo_cand, hi_cand) = if cmp_lo == Ordering::Less {
-        let two_sig = shl_mag(sig, 1);
-        let m_sig = sub_mag(&two_sig, &[1]);
-        let prev = BigFloat::round_dyadic(neg_out, &sub_mag(sig, &[1]), exp2, p, false);
-        (
-            m_sig,
-            exp2 - 1,
-            prev,
-            lo.copysign(&BigFloat::signed_zero(neg_out, p)),
-        )
+        if has_any_bit_below(sig, (p - 1) as usize) {
+            let two_sig = shl_mag(sig, 1);
+            let m_sig = sub_mag(&two_sig, &[1]);
+            let prev = BigFloat::round_dyadic(neg_out, &sub_mag(sig, &[1]), exp2, p, false);
+            (
+                m_sig,
+                exp2 - 1,
+                prev,
+                lo.copysign(&BigFloat::signed_zero(neg_out, p)),
+            )
+        } else {
+            // Exact power-of-2 binade boundary: spacing below `lo` is half ULP.
+            let prev_sig = sub_mag(&shl_mag(&[1], p as usize), &[1]);
+            let m_sig = sub_mag(&shl_mag(&[1], p as usize + 1), &[1]);
+            let prev = BigFloat::round_dyadic(neg_out, &prev_sig, exp2 - 1, p, false);
+            (
+                m_sig,
+                exp2 - 2,
+                prev,
+                lo.copysign(&BigFloat::signed_zero(neg_out, p)),
+            )
+        }
     } else {
         let two_sig = shl_mag(sig, 1);
         let m_sig = add_mag(&two_sig, &[1]);
@@ -122,16 +136,61 @@ impl Complex<BigFloat> {
             return Self::new(self.re.sqrt_prec(p), BigFloat::signed_zero(y_neg, p));
         }
         if self.re.is_zero() {
-            let r = self.im.abs().mul_pow2(-1).sqrt_prec(p);
+            let ay = self.im.abs();
+            let r = if ay.exponent().is_some_and(|e| e < 0) {
+                ay.mul_pow2(1).sqrt_prec(p).mul_pow2(-1)
+            } else {
+                ay.mul_pow2(-1).sqrt_prec(p)
+            };
+            return Self::new(r.clone(), r.copysign(&self.im));
+        }
+
+        let ex = self.re.exponent().unwrap_or(0);
+        let ey = self.im.exponent().unwrap_or(0);
+        let gap_lim = 2 * i64::from(p) + 64;
+        if ex - ey > gap_lim {
+            // `|x| >> |y|`: avoid underflowing `|y|` when rescaling; `big = sqrt(|x|) + eps`,
+            // `small = |y| / (2 * big) = |y| / (2 * sqrt(|x|)) - eps'`.
+            let ax_abs = self.re.abs();
+            let ay_abs = self.im.abs();
+            let big = ax_abs.sqrt_prec(p);
+            let mut extra = 24_u32;
+            let small = loop {
+                let w = p.saturating_add(extra);
+                let two_sx = ax_abs.sqrt_prec(w.saturating_add(16)).mul_pow2(1);
+                let sm = ay_abs.div_prec(&two_sx, w);
+                if !sm.is_finite() || sm.is_zero() {
+                    break sm.to_precision(p);
+                }
+                if let Some(val) = sm.can_round(8, p) {
+                    break val;
+                }
+                if extra > p.saturating_mul(2).saturating_add(64) {
+                    // Exact midpoint of `|y| / (2*sqrt(|x|))`; true `small` is strictly smaller.
+                    let eps =
+                        BigFloat::one(w).mul_pow2(sm.exponent().unwrap_or(0) - i64::from(p) - 8);
+                    break sm.sub_prec(&eps, p);
+                }
+                extra = extra.saturating_mul(2);
+            };
+            return if self.re.is_sign_negative() {
+                Self::new(small, big.copysign(&self.im))
+            } else {
+                Self::new(big, small.copysign(&self.im))
+            };
+        }
+        if ey - ex > gap_lim {
+            let ay = self.im.abs();
+            let r = if ey < 0 {
+                ay.mul_pow2(1).sqrt_prec(p).mul_pow2(-1)
+            } else {
+                ay.mul_pow2(-1).sqrt_prec(p)
+            };
             return Self::new(r.clone(), r.copysign(&self.im));
         }
 
         // General finite nonzero `x + iy`: rescale by `2^(-2k)` so inputs are O(1).
-        let max_exp = self
-            .re
-            .exponent()
-            .unwrap_or(0)
-            .max(self.im.exponent().unwrap_or(0));
+        let max_exp = ex.max(ey);
         let k = max_exp >> 1;
         let ax = self.re.abs().mul_pow2(-2 * k);
         let ay = self.im.abs().mul_pow2(-2 * k);

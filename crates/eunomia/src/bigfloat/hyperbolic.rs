@@ -38,11 +38,13 @@ pub(crate) fn cosh_raw(x: &BigFloat, w: u32) -> BigFloat {
 pub(crate) fn tanh_raw(x: &BigFloat, w: u32) -> BigFloat {
     let w_work = w.saturating_add(24);
     let ax = x.abs();
-    let two_ax = ax.mul_pow2(1);
-    if two_ax.exponent().is_some_and(|e| e > 20) && i64::from(w_work) < (1_i64 << 19) {
+    if ax.exponent().is_some_and(|e| e > 29)
+        || (ax.exponent().is_some_and(|e| e > 19) && i64::from(w_work) < (1_i64 << 19))
+    {
         // `exp(-2|x|) < 2^(-w_work - 10)`: `tanh(|x|) = 1 - 2*exp(-2|x|)` rounds to `1`.
         return BigFloat::one(w).copysign(x);
     }
+    let two_ax = ax.mul_pow2(1);
     let mag = if ax.exponent().is_some_and(|e| e <= 0) {
         let em = expm1_small_raw(&two_ax, w_work);
         let two = BigFloat::from_u64(2, w_work);
@@ -64,6 +66,9 @@ pub(crate) fn tanh_raw(x: &BigFloat, w: u32) -> BigFloat {
 pub(crate) fn asinh_raw(x: &BigFloat, w: u32) -> BigFloat {
     let w_work = w.saturating_add(32);
     let ax = x.abs();
+    if ax.exponent().is_some_and(|e| e < -(i64::from(w_work)) - 8) {
+        return x.to_precision(w);
+    }
     let one = BigFloat::one(w_work);
     let mag = if ax.exponent().is_some_and(|e| e <= -2) {
         let x2 = ax.mul_prec(&ax, w_work);

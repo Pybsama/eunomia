@@ -9,6 +9,9 @@ use super::{BigFloat, Kind};
 /// Working-precision `(sin(x), cos(x))` for finite nonzero `x`, accurate to
 /// at least `w - 10` significant bits in each component.
 pub(crate) fn sincos_raw(x: &BigFloat, w: u32) -> (BigFloat, BigFloat) {
+    if !x.is_finite() {
+        return (BigFloat::nan(w), BigFloat::nan(w));
+    }
     let x_exp = x.exponent().unwrap_or(0);
     // Reduce `x = q * (pi/2) + r` with `|r| <= pi/4`.
     let (q_mod4, r) = if x_exp <= -1 {

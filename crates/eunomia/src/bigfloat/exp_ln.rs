@@ -101,6 +101,15 @@ fn round_to_checked_int(x: &BigFloat) -> Option<i64> {
 /// Working-precision `expm1(x) = e^x - 1` for finite `x` with `|x| <= 1`.
 /// Accurate to at least `w - 8` significant bits even for tiny `|x|`.
 pub(crate) fn expm1_small_raw(x: &BigFloat, w: u32) -> BigFloat {
+    if !x.is_finite() {
+        return if x.is_nan() {
+            BigFloat::nan(w)
+        } else if x.is_sign_negative() {
+            BigFloat::one(w).neg_exact()
+        } else {
+            BigFloat::infinity(w)
+        };
+    }
     if x.is_zero() {
         return x.to_precision(w);
     }
@@ -141,6 +150,15 @@ pub(crate) fn expm1_small_raw(x: &BigFloat, w: u32) -> BigFloat {
 
 /// Working-precision `exp(x)` for finite `x`, accurate to `w - 8` bits.
 pub(crate) fn exp_raw(x: &BigFloat, w: u32) -> BigFloat {
+    if !x.is_finite() {
+        return if x.is_nan() {
+            BigFloat::nan(w)
+        } else if x.is_sign_negative() {
+            BigFloat::zero(w)
+        } else {
+            BigFloat::infinity(w)
+        };
+    }
     if x.is_zero() {
         return BigFloat::one(w);
     }
@@ -212,7 +230,7 @@ pub(crate) fn atanh_small_raw(t: &BigFloat, w: u32) -> BigFloat {
 
 /// Working-precision `ln(1 + x)` for `|x| <= 0.25`, accurate to `w - 8` bits.
 pub(crate) fn ln_1p_small_raw(x: &BigFloat, w: u32) -> BigFloat {
-    if x.is_zero() {
+    if x.is_zero() || x.exponent().is_some_and(|e| e < -(i64::from(w)) - 8) {
         return x.to_precision(w);
     }
     let w_work = w.saturating_add(24);

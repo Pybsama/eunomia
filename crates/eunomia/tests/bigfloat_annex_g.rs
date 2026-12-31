@@ -184,3 +184,104 @@ fn axis_aligned_diagonal_and_boundary_inputs_terminate() {
         assert_eq!(acc, Complex::from_re_im(2.0, 2.0, prec));
     }
 }
+
+#[test]
+fn extreme_exponents_midpoints_and_trig_cancellation_regressions() {
+    // 1. EMAX-boundary termination in BigFloat::tanh, Complex::tan, and Complex::tanh
+    let huge = BigFloat::one(53).mul_pow2(BigFloat::EMAX - 1);
+    assert!(huge.tanh().same_bits(&BigFloat::one(53)));
+    let t_huge = Complex::new(BigFloat::one(53), huge.clone()).tan();
+    assert!(t_huge.re.same_bits(&BigFloat::zero(53)));
+    assert!(t_huge.im.same_bits(&BigFloat::one(53)));
+    let th_huge = Complex::new(huge, BigFloat::one(53)).tanh();
+    assert!(th_huge.re.same_bits(&BigFloat::one(53)));
+    assert!(th_huge.im.same_bits(&BigFloat::zero(53)));
+
+    // 2. Exact rounding midpoints and overflow/underflow in pow and powi
+    let z_mid = Complex::from_re_im(1.0, 2.0_f64.powi(-27), 53);
+    let w_two = Complex::from_re_im(2.0, 0.0, 53);
+    for out in [z_mid.powi(2), z_mid.pow(&w_two)] {
+        assert!(out.re.same_bits(&BigFloat::one(53)));
+        assert!(out.im.same_bits(&BigFloat::from_f64(2.0_f64.powi(-26), 53)));
+    }
+    // Pythagorean half-integer exact midpoint: (3 + 4i)^1.5 = 2 + 11i -> 2 + 12i at p=3
+    let pyth = Complex::from_re_im(3.0, 4.0, 3).pow(Complex::from_re_im(1.5, 0.0, 3));
+    assert_complex_hex(&pyth, "0x1p+1", "0x1.8p+3", 3, "pow((3+4i),1.5)@p3");
+
+    let ov = Complex::new(
+        BigFloat::one(53).mul_pow2(100_000_000),
+        BigFloat::one(53).mul_pow2(99_999_999),
+    )
+    .powi(20);
+    assert!(ov.re.is_infinite() && ov.im.is_infinite());
+    let un = Complex::new(
+        BigFloat::one(53).mul_pow2(-100_000_000),
+        BigFloat::one(53).mul_pow2(-100_000_001),
+    )
+    .powi(20);
+    assert!(un.re.is_zero() && un.im.is_zero());
+
+    // 3. MPFR RNE underflow threshold at EMIN and asinh(min_normal)
+    let min_norm = BigFloat::one(53).mul_pow2(BigFloat::EMIN - 1);
+    assert!(min_norm.asinh().same_bits(&min_norm));
+    let half = BigFloat::from_f64(0.5, 53);
+    let exact_tie = BigFloat::from_f64(0.5, 53).mul_pow2(BigFloat::EMIN);
+    assert!((&exact_tie * &half).same_bits(&BigFloat::zero(53)));
+    let above_tie = BigFloat::from_f64(0.75, 53).mul_pow2(BigFloat::EMIN);
+    assert!((&above_tie * &half).same_bits(&min_norm));
+
+    // 4. Extreme-scale sqrt, div, and mul overflow cancellation
+    let sq_ext = Complex::new(
+        BigFloat::one(53).mul_pow2(600_000_000),
+        BigFloat::one(53).mul_pow2(-600_000_000),
+    )
+    .sqrt();
+    assert!(sq_ext
+        .re
+        .same_bits(&BigFloat::one(53).mul_pow2(300_000_000)));
+    assert!(sq_ext
+        .im
+        .same_bits(&BigFloat::one(53).mul_pow2(-900_000_001)));
+
+    let a_ext = Complex::new(
+        BigFloat::one(53).mul_pow2(600_000_000),
+        BigFloat::one(53).mul_pow2(-500_000_000),
+    );
+    let b_ext = Complex::new(
+        BigFloat::one(53).mul_pow2(400_000_000),
+        BigFloat::one(53).mul_pow2(-1_000_000_000),
+    );
+    let q_ext = &a_ext / &b_ext;
+    assert!(q_ext.re.same_bits(&BigFloat::one(53).mul_pow2(200_000_000)));
+    assert!(q_ext
+        .im
+        .same_bits(&BigFloat::one(53).mul_pow2(-900_000_000)));
+
+    let big_half = BigFloat::one(53).mul_pow2(1 << 29);
+    let z_ov = Complex::new(big_half.clone(), big_half);
+    let prod_ov = &z_ov * &z_ov;
+    assert!(prod_ov.re.same_bits(&BigFloat::zero(53)));
+    assert!(prod_ov.im.same_bits(&BigFloat::infinity(53)));
+
+    // 5. C99 Annex G.5.1 (Inf, -Inf) / finite_nonzero
+    let inf_div = Complex::from_re_im(f64::INFINITY, f64::NEG_INFINITY, 53)
+        / Complex::from_re_im(2.0, -3.0, 53);
+    assert!(inf_div.re.same_bits(&BigFloat::infinity(53)));
+    assert!(inf_div.im.same_bits(&BigFloat::infinity(53)));
+
+    // 6. pow(2, i*pi/ln(2)) near-zero sin(b) cancellation golden vectors (GNU MPC 1.4.1)
+    const POW_NEAR_PI: &[(u32, &str, &str)] = &[
+        (53, "-0x1p+0", "-0x1.145a7dd097c11p-52"),
+        (113, "-0x1p+0", "0x1.fe4e05287f78c3d26f025fca9157p-112"),
+        (
+            256,
+            "-0x1p+0",
+            "0x1.1bbf1b45609252385ef272b54c80299ad32342ab692abc19d36dbe8debb8d612p-254",
+        ),
+    ];
+    for &(prec, re_hex, im_hex) in POW_NEAR_PI {
+        let w_im = BigFloat::pi(prec).div_prec(&BigFloat::ln_2(prec), prec);
+        let out = Complex::from_re_im(2.0, 0.0, prec).pow(Complex::new(BigFloat::zero(prec), w_im));
+        assert_complex_hex(&out, re_hex, im_hex, prec, "pow(2, i*pi/ln2)");
+    }
+}

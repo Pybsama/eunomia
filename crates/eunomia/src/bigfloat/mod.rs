@@ -18,6 +18,7 @@ mod complex_inv_hyp;
 mod complex_inv_trig;
 pub(crate) mod complex_ops;
 mod complex_pow;
+mod complex_pow_exact;
 mod complex_sqrt;
 mod complex_trig;
 mod consts;

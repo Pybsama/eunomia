@@ -267,8 +267,22 @@ impl BigFloat {
         if bits == 0 {
             return Self::signed_zero(neg, p);
         }
-        let mut exp = exp2.saturating_add(bits as i64);
+        let orig_exp = exp2.saturating_add(bits as i64);
         let p_usize = p as usize;
+        if orig_exp < Self::EMIN {
+            if orig_exp == Self::EMIN - 1 && (sticky_below || has_any_bit_below(mag, bits - 1)) {
+                return Self {
+                    prec: p,
+                    kind: Kind::Finite {
+                        neg,
+                        sig: shl_mag(&[1], p_usize - 1),
+                        exp: Self::EMIN,
+                    },
+                };
+            }
+            return Self::signed_zero(neg, p);
+        }
+        let mut exp = orig_exp;
         let sig = if bits <= p_usize {
             shl_mag(mag, p_usize - bits)
         } else {
@@ -290,9 +304,6 @@ impl BigFloat {
         };
         if exp > Self::EMAX {
             return Self::signed_infinity(neg, p);
-        }
-        if exp < Self::EMIN {
-            return Self::signed_zero(neg, p);
         }
         Self {
             prec: p,
