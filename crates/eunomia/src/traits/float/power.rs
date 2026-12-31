@@ -240,15 +240,14 @@ fn upward_power_may_be_subnormal<T: FloatElement>(quotient: T) -> bool {
 fn carried_reciprocal_power<T: FloatElement>(base: T, base_exponent: i32, exp: u32) -> T {
     use crate::ops::carried::{clamp_exponent_to_i32, CarriedFinite};
 
-    let first = CarriedFinite::from_normalized(
-        base.scale_binary(-base_exponent),
-        i64::from(base_exponent),
-    );
+    let first =
+        CarriedFinite::from_normalized(base.scale_binary(-base_exponent), i64::from(base_exponent));
     // Every `FloatElement` has `|binary_exponent| <= 1074`, so `|exponent| * u32::MAX < 5e12 << i64::MAX`.
     let power = first
         .checked_powu(exp)
         .expect("invariant: float binary exponent times u32 fits i64");
-    (T::ONE / power.significand()).scale_binary(clamp_exponent_to_i32(power.exponent().saturating_neg()))
+    (T::ONE / power.significand())
+        .scale_binary(clamp_exponent_to_i32(power.exponent().saturating_neg()))
 }
 
 /// Whether `power` is the clamped overflow of a finite-only format: the format

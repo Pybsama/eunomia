@@ -152,14 +152,15 @@ impl<T: FloatElement> CarriedProduct<T> {
             return Self { state };
         }
         let state = match self.state {
-            ProductState::Finite(acc) => {
-                let carried_base = CarriedFinite::from_finite(base)
-                    .expect("invariant: finite nonzero float has a binary exponent");
-                match acc.checked_mul_powu(carried_base, exp) {
+            ProductState::Finite(acc) => match CarriedFinite::from_finite(base) {
+                Some(carried_base) => match acc.checked_mul_powu(carried_base, exp) {
                     Some(next) => ProductState::Finite(next),
                     None => ProductState::ExponentOverflow,
-                }
-            }
+                },
+                None => ProductState::Zero {
+                    negative: acc.is_sign_negative() ^ neg_factor,
+                },
+            },
             ProductState::Zero { negative } => ProductState::Zero {
                 negative: negative ^ neg_factor,
             },

@@ -19,8 +19,14 @@ fn carried_product_benchmarks(c: &mut Criterion) {
     group.warm_up_time(Duration::from_millis(200));
     group.measurement_time(Duration::from_secs(1));
 
-    let ordinary64 = (0.125_f64, [(1.35_f64, 2_u32), (0.85_f64, 1_u32), (2.1_f64, 1_u32)]);
-    let ordinary32 = (0.125_f32, [(1.35_f32, 2_u32), (0.85_f32, 1_u32), (2.1_f32, 1_u32)]);
+    let ordinary64 = (
+        0.125_f64,
+        [(1.35_f64, 2_u32), (0.85_f64, 1_u32), (2.1_f64, 1_u32)],
+    );
+    let ordinary32 = (
+        0.125_f32,
+        [(1.35_f32, 2_u32), (0.85_f32, 1_u32), (2.1_f32, 1_u32)],
+    );
     let subnormal64 = (2.0_f64.powi(1000), [(3.0 * 2.0_f64.powi(-539), 2_u32)]);
     let cancel64 = (
         1.0_f64,

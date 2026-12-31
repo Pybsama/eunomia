@@ -118,9 +118,7 @@ impl<T: FloatElement> CarriedFinite<T> {
         let product = self.significand * other.significand;
         // Magnitudes in `[1, 2)` multiply to `[1, 4)`: finite, nonzero,
         // binary exponent in `{-1, 0, 1}` (`-1` only for `DoubleWord` below 1).
-        let carry = product
-            .binary_exponent()
-            .expect("invariant: a product of significands in [1, 2) is finite and nonzero");
+        let carry = product.binary_exponent()?;
         let sum = i128::from(self.exponent) + i128::from(other.exponent) + i128::from(carry);
         let exponent = i64::try_from(sum).ok()?;
         Some(Self {

@@ -50,10 +50,22 @@ fn exact_dyadic_cancellation_past_i32_exponent_range() {
     // binary64 and F64: ±100 * (2^30 - 1) = ±107_374_182_300 exceeds i32.
     let big64 = 2.0_f64.powi(100);
     let small64 = 2.0_f64.powi(-100);
-    assert_eq!(carried_power_product(1.0_f64, [(big64, n), (small64, n)]), 1.0);
-    assert_eq!(carried_power_product(1.0_f64, [(small64, n), (big64, n)]), 1.0);
-    assert_eq!(carried_power_product(1.0_f64, [(big64, n), (small64, n - 1)]), big64);
-    assert_eq!(carried_power_product(1.0_f64, [(small64, n - 1), (big64, n)]), big64);
+    assert_eq!(
+        carried_power_product(1.0_f64, [(big64, n), (small64, n)]),
+        1.0
+    );
+    assert_eq!(
+        carried_power_product(1.0_f64, [(small64, n), (big64, n)]),
+        1.0
+    );
+    assert_eq!(
+        carried_power_product(1.0_f64, [(big64, n), (small64, n - 1)]),
+        big64
+    );
+    assert_eq!(
+        carried_power_product(1.0_f64, [(small64, n - 1), (big64, n)]),
+        big64
+    );
     assert_eq!(
         carried_power_product(F64(1.0), [(F64(big64), n), (F64(small64), n)]),
         F64(1.0)
@@ -66,9 +78,18 @@ fn exact_dyadic_cancellation_past_i32_exponent_range() {
     // binary32 and F32: same witness is representable in binary32.
     let big32 = 2.0_f32.powi(100);
     let small32 = 2.0_f32.powi(-100);
-    assert_eq!(carried_power_product(1.0_f32, [(big32, n), (small32, n)]), 1.0);
-    assert_eq!(carried_power_product(1.0_f32, [(small32, n), (big32, n)]), 1.0);
-    assert_eq!(carried_power_product(1.0_f32, [(big32, n), (small32, n - 1)]), big32);
+    assert_eq!(
+        carried_power_product(1.0_f32, [(big32, n), (small32, n)]),
+        1.0
+    );
+    assert_eq!(
+        carried_power_product(1.0_f32, [(small32, n), (big32, n)]),
+        1.0
+    );
+    assert_eq!(
+        carried_power_product(1.0_f32, [(big32, n), (small32, n - 1)]),
+        big32
+    );
     assert_eq!(
         carried_power_product(F32(1.0), [(F32(big32), n), (F32(small32), n)]),
         F32(1.0)
@@ -104,7 +125,10 @@ fn prometheus_131_overflow_and_subnormal_witnesses() {
     let c64 = 3.0 * 2.0_f64.powi(-539);
     let exact64 = 9.0 * 2.0_f64.powi(-78);
     assert_eq!(carried_power_product(k64, [(c64, 2)]), exact64);
-    assert_eq!(carried_power_product(F64(k64), [(F64(c64), 2)]), F64(exact64));
+    assert_eq!(
+        carried_power_product(F64(k64), [(F64(c64), 2)]),
+        F64(exact64)
+    );
     // Also verify split product (order-1 factors forming a subnormal partial product).
     assert_eq!(carried_power_product(c64, [(c64, 1), (k64, 1)]), exact64);
 
@@ -112,7 +136,10 @@ fn prometheus_131_overflow_and_subnormal_witnesses() {
     let c32 = 3.0 * 2.0_f32.powi(-76);
     let exact32 = 9.0 * 2.0_f32.powi(-52);
     assert_eq!(carried_power_product(k32, [(c32, 2)]), exact32);
-    assert_eq!(carried_power_product(F32(k32), [(F32(c32), 2)]), F32(exact32));
+    assert_eq!(
+        carried_power_product(F32(k32), [(F32(c32), 2)]),
+        F32(exact32)
+    );
     assert_eq!(carried_power_product(c32, [(c32, 1), (k32, 1)]), exact32);
 }
 
@@ -120,9 +147,15 @@ fn prometheus_131_overflow_and_subnormal_witnesses() {
 fn subnormal_normal_boundaries_and_genuine_overflow_underflow() {
     // Subnormal input lifted back into normal range without precision loss.
     let min_sub64 = f64::from_bits(1);
-    assert_eq!(carried_power_product(min_sub64, [(2.0_f64.powi(537), 2)]), 1.0);
+    assert_eq!(
+        carried_power_product(min_sub64, [(2.0_f64.powi(537), 2)]),
+        1.0
+    );
     let min_sub32 = f32::from_bits(1);
-    assert_eq!(carried_power_product(min_sub32, [(2.0_f32.powi(75), 2)]), 2.0);
+    assert_eq!(
+        carried_power_product(min_sub32, [(2.0_f32.powi(75), 2)]),
+        2.0
+    );
 
     // Normal inputs landing exactly on a representable subnormal.
     assert_eq!(
@@ -135,7 +168,10 @@ fn subnormal_normal_boundaries_and_genuine_overflow_underflow() {
     );
 
     // Genuine overflow / underflow keep sign parity.
-    assert_eq!(carried_power_product(2.0_f64.powi(600), [(2.0_f64.powi(600), 1)]), f64::INFINITY);
+    assert_eq!(
+        carried_power_product(2.0_f64.powi(600), [(2.0_f64.powi(600), 1)]),
+        f64::INFINITY
+    );
     assert_eq!(
         carried_power_product(2.0_f64.powi(600), [(-2.0_f64.powi(600), 1)]),
         f64::NEG_INFINITY
@@ -162,19 +198,37 @@ fn subnormal_normal_boundaries_and_genuine_overflow_underflow() {
 fn signed_zero_parity_and_order_independence() {
     // Exact zero wins over overflowing finite siblings regardless of order.
     assert_signed_zero_f64(carried_power_product(0.0_f64, [(f64::MAX, 2)]), false);
-    assert_signed_zero_f64(carried_power_product(f64::MAX, [(f64::MAX, 1), (0.0, 1)]), false);
+    assert_signed_zero_f64(
+        carried_power_product(f64::MAX, [(f64::MAX, 1), (0.0, 1)]),
+        false,
+    );
     assert_signed_zero_f64(carried_power_product(-0.0_f64, [(-f64::MAX, 3)]), false);
     assert_signed_zero_f64(carried_power_product(-0.0_f64, [(-f64::MAX, 2)]), true);
-    assert_signed_zero_f64(carried_power_product(f64::MAX, [(-f64::MAX, 3), (0.0, 1)]), true);
+    assert_signed_zero_f64(
+        carried_power_product(f64::MAX, [(-f64::MAX, 3), (0.0, 1)]),
+        true,
+    );
     assert_signed_zero_f64(carried_power_product(2.0_f64, [(-0.0, 3)]), true);
     assert_signed_zero_f64(carried_power_product(2.0_f64, [(-0.0, 2)]), false);
     assert_signed_zero_f64(carried_power_product(-2.0_f64, [(-0.0, 3)]), false);
     assert_signed_zero_f32(carried_power_product(-0.0_f32, [(-f32::MAX, 2)]), true);
-    assert_signed_zero_f32(carried_power_product(f32::MAX, [(-f32::MAX, 1), (0.0, 1)]), true);
+    assert_signed_zero_f32(
+        carried_power_product(f32::MAX, [(-f32::MAX, 1), (0.0, 1)]),
+        true,
+    );
 
     // Zero exponent yields +1 regardless of base (including ±0, ±inf, NaN).
-    assert_eq!(carried_power_product(3.5_f64, [(0.0, 0), (-0.0, 0), (f64::NAN, 0), (f64::INFINITY, 0)]), 3.5);
-    assert_signed_zero_f64(carried_power_product(-0.0_f64, [(f64::NAN, 0), (f64::INFINITY, 0)]), true);
+    assert_eq!(
+        carried_power_product(
+            3.5_f64,
+            [(0.0, 0), (-0.0, 0), (f64::NAN, 0), (f64::INFINITY, 0)]
+        ),
+        3.5
+    );
+    assert_signed_zero_f64(
+        carried_power_product(-0.0_f64, [(f64::NAN, 0), (f64::INFINITY, 0)]),
+        true,
+    );
 }
 
 #[test]
@@ -184,7 +238,9 @@ fn nonfinite_controls_and_zero_infinity_indeterminates() {
     assert!(carried_power_product(-0.0_f64, [(f64::NEG_INFINITY, 2)]).is_nan());
     assert!(carried_power_product(0.0_f64, [(f64::NAN, 1)]).is_nan());
     assert!(carried_power_product(f64::NAN, [(0.0, 1)]).is_nan());
-    assert!(carried_power_product(f64::MAX, [(f64::MAX, 1), (0.0, 1), (f64::INFINITY, 1)]).is_nan());
+    assert!(
+        carried_power_product(f64::MAX, [(f64::MAX, 1), (0.0, 1), (f64::INFINITY, 1)]).is_nan()
+    );
 
     // Genuine infinity multiplied by finite nonzero (even underflowing) stays signed infinity.
     assert_eq!(
@@ -199,29 +255,43 @@ fn nonfinite_controls_and_zero_infinity_indeterminates() {
         carried_power_product(f64::NEG_INFINITY, [(-2.0_f64.powi(-1000), 2)]),
         f64::NEG_INFINITY
     );
-    assert_eq!(carried_power_product(1.0_f64, [(f64::NEG_INFINITY, 2)]), f64::INFINITY);
-    assert_eq!(carried_power_product(1.0_f64, [(f64::NEG_INFINITY, 3)]), f64::NEG_INFINITY);
+    assert_eq!(
+        carried_power_product(1.0_f64, [(f64::NEG_INFINITY, 2)]),
+        f64::INFINITY
+    );
+    assert_eq!(
+        carried_power_product(1.0_f64, [(f64::NEG_INFINITY, 3)]),
+        f64::NEG_INFINITY
+    );
 }
 
 #[test]
 fn checked_i64_exponent_overflow_never_saturates_silently() {
     let huge = CarriedFinite::from_scaled(1.0_f64, i64::MAX).expect("exact i64::MAX fits");
-    assert_eq!(huge.checked_mul(CarriedFinite::from_finite(2.0_f64).unwrap()), None);
+    let two = CarriedFinite::from_finite(2.0_f64).expect("2.0 is finite nonzero");
+    assert_eq!(huge.checked_mul(two), None);
     // Exact cancellation with negative exponent stays in range.
     let cancel = huge
-        .checked_mul(CarriedFinite::from_scaled(1.0_f64, -i64::MAX).unwrap())
+        .checked_mul(CarriedFinite::from_scaled(1.0_f64, -i64::MAX).expect("exact -i64::MAX fits"))
         .expect("exact cancellation fits");
     assert_eq!(cancel.to_value(), 1.0);
 
     // Three-way carry sum `(i64::MAX) + (-1) + (carry=1) == i64::MAX` fits, while
     // `(i64::MAX) + 0 + (carry=1)` overflows.
-    let near_max = CarriedFinite::from_scaled(1.5_f64, i64::MAX).unwrap();
-    let half = CarriedFinite::from_scaled(1.5_f64, -1).unwrap();
-    assert_eq!(near_max.checked_mul(half).unwrap().exponent(), i64::MAX);
-    assert_eq!(near_max.checked_mul(CarriedFinite::from_finite(1.5_f64).unwrap()), None);
+    let near_max = CarriedFinite::from_scaled(1.5_f64, i64::MAX).expect("i64::MAX fits");
+    let half = CarriedFinite::from_scaled(1.5_f64, -1).expect("-1 fits");
+    assert_eq!(
+        near_max
+            .checked_mul(half)
+            .expect("3-way sum stays in i64")
+            .exponent(),
+        i64::MAX
+    );
+    let one_half = CarriedFinite::from_finite(1.5_f64).expect("1.5 is finite nonzero");
+    assert_eq!(near_max.checked_mul(one_half), None);
 
     // `checked_powu` detects exponent overflow.
-    let half_max = CarriedFinite::from_scaled(1.5_f64, i64::MAX / 2).unwrap();
+    let half_max = CarriedFinite::from_scaled(1.5_f64, i64::MAX / 2).expect("i64::MAX / 2 fits");
     assert_eq!(half_max.checked_powu(3), None);
 
     // `CarriedProduct` surfaces overflow via `try_to_value() == None` and `to_value().is_nan()`.
@@ -235,7 +305,7 @@ fn checked_i64_exponent_overflow_never_saturates_silently() {
 
     // Extreme clamping in `to_value()` at `i64::MIN` and `i64::MAX`.
     assert_eq!(huge.to_value(), f64::INFINITY);
-    let tiny = CarriedFinite::from_scaled(-1.5_f64, i64::MIN).unwrap();
+    let tiny = CarriedFinite::from_scaled(-1.5_f64, i64::MIN).expect("i64::MIN fits");
     assert_signed_zero_f64(tiny.to_value(), true);
 }
 
@@ -294,7 +364,10 @@ fn float_element_is_normal_and_powu_cover_all_formats() {
     assert!(!DoubleWord::from_f64(0.0).is_normal());
     assert!(!DoubleWord::from_f64(f64::from_bits(1)).is_normal());
     assert!(!DoubleWord::from_raw(f64::MIN_POSITIVE, -f64::from_bits(1)).is_normal());
-    assert_eq!(DoubleWord::from_f64(-0.0).signum(), DoubleWord::from_f64(-1.0));
+    assert_eq!(
+        DoubleWord::from_f64(-0.0).signum(),
+        DoubleWord::from_f64(-1.0)
+    );
 
     // Full u32 powu parity and zero exponent.
     assert_eq!(FloatElement::powu(1.0_f64, u32::MAX), 1.0);
