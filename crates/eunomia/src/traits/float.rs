@@ -421,7 +421,8 @@ pub trait FloatElement: private::Sealed + NumericElement + RealElement {
     ///
     /// While every intermediate stays normal and unclamped, the relative error
     /// is at most `(1 + u)^(exp − 1) − 1`, where `u` is the format's unit
-    /// roundoff. Use [`CarriedFinite`](crate::CarriedFinite) when
+    /// roundoff. Use [`CarriedFinite`](crate::CarriedFinite) or
+    /// [`carried_power_product`](crate::carried_power_product) when
     /// intermediate powers may overflow or become subnormal in a multi-factor
     /// product.
     ///

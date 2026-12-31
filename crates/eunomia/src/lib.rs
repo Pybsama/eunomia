@@ -29,7 +29,9 @@ pub use ops::eft::{
     self, fast_two_sum, fast_two_sum_scalar, two_prod, two_prod_scalar, two_sum, two_sum_scalar,
     DoubleWord, EftScalar,
 };
-pub use ops::{positive_scaled_product_ratio, scaled_exp, CarriedFinite};
+pub use ops::{
+    carried_power_product, positive_scaled_product_ratio, scaled_exp, CarriedFinite, CarriedProduct,
+};
 
 // Re-export core traits
 pub use traits::{
