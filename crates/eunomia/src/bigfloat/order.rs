@@ -153,7 +153,19 @@ impl BigFloat {
                 if new_exp > Self::EMAX {
                     Self::signed_infinity(*neg, self.prec)
                 } else if new_exp < Self::EMIN {
-                    Self::signed_zero(*neg, self.prec)
+                    if new_exp == Self::EMIN - 1 && has_any_bit_below(sig, (self.prec - 1) as usize)
+                    {
+                        Self {
+                            prec: self.prec,
+                            kind: Kind::Finite {
+                                neg: *neg,
+                                sig: shl_mag(&[1], (self.prec - 1) as usize),
+                                exp: Self::EMIN,
+                            },
+                        }
+                    } else {
+                        Self::signed_zero(*neg, self.prec)
+                    }
                 } else {
                     Self {
                         prec: self.prec,

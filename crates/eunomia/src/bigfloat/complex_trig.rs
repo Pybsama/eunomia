@@ -9,6 +9,45 @@ use super::hyperbolic::{cosh_raw, sinh_raw};
 use super::trig::sincos_raw;
 use super::BigFloat;
 
+/// Asymptotic `(small_osc, near_one)` for `tan(angle + i*mag)` (returning `(re, im)`)
+/// and `tanh(mag + i*angle)` (returning `(im, re)`) when `|mag| >= 2^19`.
+fn large_tan_pair_raw(
+    angle: &BigFloat,
+    mag: &BigFloat,
+    w: u32,
+    w_work: u32,
+) -> (BigFloat, BigFloat) {
+    let am = mag.abs();
+    let (sa, ca) = sincos_raw(
+        angle,
+        if am.exponent().is_some_and(|e| e > 29) {
+            32
+        } else {
+            w_work
+        },
+    );
+    if am.exponent().is_some_and(|e| e > 29) {
+        let z0 = BigFloat::signed_zero(sa.is_sign_negative() ^ ca.is_sign_negative(), w);
+        return (z0, BigFloat::one(w).copysign(mag));
+    }
+    let two_am = am.mul_pow2(1);
+    let em2 = exp_raw(&two_am.neg_exact(), w_work);
+    if em2.is_zero() {
+        let z0 = BigFloat::signed_zero(sa.is_sign_negative() ^ ca.is_sign_negative(), w);
+        return (z0, BigFloat::one(w).copysign(mag));
+    }
+    let s2 = sa.mul_prec(&ca, w_work).mul_pow2(1);
+    let c2 = BigFloat::sum_of_two_products(&ca, &ca, &sa, &sa, true, w_work);
+    let one = BigFloat::one(w_work);
+    let em4 = em2.mul_prec(&em2, w_work);
+    let denom = one
+        .add_prec(&c2.mul_prec(&em2, w_work).mul_pow2(1), w_work)
+        .add_prec(&em4, w_work);
+    let osc = s2.mul_prec(&em2, w_work).mul_pow2(1).div_prec(&denom, w);
+    let near_one = one.sub_prec(&em4, w_work).div_prec(&denom, w).copysign(mag);
+    (osc, near_one)
+}
+
 impl Complex<BigFloat> {
     /// Correctly rounded complex sine `sin(self)` (matches GNU MPC `mpc_sin`).
     #[must_use]
@@ -119,8 +158,8 @@ impl Complex<BigFloat> {
             } else if self.re.is_infinite() || self.re.is_zero() {
                 BigFloat::signed_zero(x_neg, p)
             } else {
-                let s2 = sincos_raw(&self.re.mul_pow2(1), 32).0;
-                BigFloat::signed_zero(s2.is_sign_negative(), p)
+                let (s, c) = sincos_raw(&self.re, 32);
+                BigFloat::signed_zero(s.is_sign_negative() ^ c.is_sign_negative(), p)
             };
             let im_one = if y_neg {
                 BigFloat::one(p).neg_exact()
@@ -149,21 +188,8 @@ impl Complex<BigFloat> {
         }
         ziv_complex_pair(p, |w| {
             let w_work = w.saturating_add(24);
-            let ay = self.im.abs();
-            // For large `|y|`, avoid overflowing `sinh(y)^2`:
-            // `tan(x + iy) = 2 sin(2x) e^(-2|y|) / D + i sign(y) (1 - e^(-4|y|)) / D`.
-            if ay.exponent().is_some_and(|e| e > 20) {
-                let two_ay = ay.mul_pow2(1);
-                let em2y = exp_raw(&two_ay.neg_exact(), w_work);
-                let (s2x, c2x) = sincos_raw(&self.re.mul_pow2(1), w_work);
-                let one = BigFloat::one(w_work);
-                let re_out = s2x.mul_prec(&em2y, w).mul_pow2(1);
-                let im_out = if two_ay.exponent().is_some_and(|e| e > i64::from(w_work)) {
-                    one.to_precision(w).copysign(&self.im)
-                } else {
-                    let denom = one.add_prec(&c2x.mul_prec(&em2y, w_work).mul_pow2(1), w_work);
-                    one.div_prec(&denom, w).copysign(&self.im)
-                };
+            if self.im.exponent().is_some_and(|e| e > 19) {
+                let (re_out, im_out) = large_tan_pair_raw(&self.re, &self.im, w, w_work);
                 return (re_out, im_out, 20, 20);
             }
             let (sx, cx) = sincos_raw(&self.re, w_work);
@@ -303,8 +329,8 @@ impl Complex<BigFloat> {
             } else if self.im.is_infinite() || self.im.is_zero() {
                 BigFloat::signed_zero(y_neg, p)
             } else {
-                let s2 = sincos_raw(&self.im.mul_pow2(1), 32).0;
-                BigFloat::signed_zero(s2.is_sign_negative(), p)
+                let (s, c) = sincos_raw(&self.im, 32);
+                BigFloat::signed_zero(s.is_sign_negative() ^ c.is_sign_negative(), p)
             };
             return Self::new(re_one, im_zero);
         }
@@ -331,19 +357,8 @@ impl Complex<BigFloat> {
         }
         ziv_complex_pair(p, |w| {
             let w_work = w.saturating_add(24);
-            let ax = self.re.abs();
-            if ax.exponent().is_some_and(|e| e > 20) {
-                let two_ax = ax.mul_pow2(1);
-                let em2x = exp_raw(&two_ax.neg_exact(), w_work);
-                let (s2y, c2y) = sincos_raw(&self.im.mul_pow2(1), w_work);
-                let one = BigFloat::one(w_work);
-                let im_out = s2y.mul_prec(&em2x, w).mul_pow2(1);
-                let re_out = if two_ax.exponent().is_some_and(|e| e > i64::from(w_work)) {
-                    one.to_precision(w).copysign(&self.re)
-                } else {
-                    let denom = one.add_prec(&c2y.mul_prec(&em2x, w_work).mul_pow2(1), w_work);
-                    one.div_prec(&denom, w).copysign(&self.re)
-                };
+            if self.re.exponent().is_some_and(|e| e > 19) {
+                let (im_out, re_out) = large_tan_pair_raw(&self.im, &self.re, w, w_work);
                 return (re_out, im_out, 20, 20);
             }
             let shx = sinh_raw(&self.re, w_work);

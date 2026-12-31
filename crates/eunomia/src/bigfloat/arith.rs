@@ -167,8 +167,9 @@ impl BigFloat {
         self.sqrt_prec(self.prec)
     }
 
-    /// Exact sum or difference of two finite products `a * b + c * d` (or `a * b - c * d`
-    /// when `sub == true`), rounded once to `prec`.
+    /// Exact sum or difference of two products `a * b + c * d` (or `a * b - c * d`
+    /// when `sub == true`), rounded once to `prec` without intermediate overflow
+    /// or underflow when all operands are finite.
     pub(crate) fn sum_of_two_products(
         a: &Self,
         b: &Self,
@@ -177,15 +178,34 @@ impl BigFloat {
         sub: bool,
         prec: u32,
     ) -> Self {
+        let p = Self::clamp_prec(prec);
+        if a.is_finite() && b.is_finite() && c.is_finite() && d.is_finite() {
+            return sum_two_finite_products(a, b, c, d, sub, p, false).0;
+        }
         let p1_prec = a.prec.saturating_add(b.prec);
         let p2_prec = c.prec.saturating_add(d.prec);
         let ab = a.mul_prec(b, p1_prec);
         let cd = c.mul_prec(d, p2_prec);
         if sub {
-            ab.sub_prec(&cd, prec)
+            ab.sub_prec(&cd, p)
         } else {
-            ab.add_prec(&cd, prec)
+            ab.add_prec(&cd, p)
         }
+    }
+
+    /// Exact sum or difference of two finite products `(a * b ± c * d)` returned
+    /// as `(mantissa, shift)` representing `mantissa * 2^shift` with no
+    /// intermediate `EMIN`/`EMAX` clipping.
+    pub(crate) fn sum_of_two_products_scaled(
+        a: &Self,
+        b: &Self,
+        c: &Self,
+        d: &Self,
+        sub: bool,
+        prec: u32,
+    ) -> (Self, i64) {
+        let p = Self::clamp_prec(prec);
+        sum_two_finite_products(a, b, c, d, sub, p, true)
     }
 
     /// Certified monotonic Ziv rounding check.
@@ -211,6 +231,69 @@ impl BigFloat {
         let lo = Self::round_dyadic(*neg, &lo_mag, exp2, target_prec, false);
         let hi = Self::round_dyadic(*neg, &hi_mag, exp2, target_prec, false);
         lo.same_bits(&hi).then_some(lo)
+    }
+}
+
+/// Exact product `(neg, mag, bits, exp)` for two finite `BigFloat`s (`None` mag = zero).
+fn finite_prod_parts(
+    a: &BigFloat,
+    b: &BigFloat,
+) -> (bool, Option<(alloc::vec::Vec<u32>, u32, i64)>) {
+    match (&a.kind, &b.kind) {
+        (
+            Kind::Finite {
+                neg: na,
+                sig: sa,
+                exp: ea,
+            },
+            Kind::Finite {
+                neg: nb,
+                sig: sb,
+                exp: eb,
+            },
+        ) => {
+            let prod = mul_mag(sa, sb);
+            let bits = bit_len(&prod) as u32;
+            let exp = (*ea - i64::from(a.prec)) + (*eb - i64::from(b.prec)) + i64::from(bits);
+            (*na ^ *nb, Some((prod, bits, exp)))
+        }
+        _ => (a.is_sign_negative() ^ b.is_sign_negative(), None),
+    }
+}
+
+fn sum_two_finite_products(
+    a: &BigFloat,
+    b: &BigFloat,
+    c: &BigFloat,
+    d: &BigFloat,
+    sub: bool,
+    prec: u32,
+    scaled: bool,
+) -> (BigFloat, i64) {
+    let (n1, p1) = finite_prod_parts(a, b);
+    let (n2_raw, p2) = finite_prod_parts(c, d);
+    let n2 = n2_raw ^ sub;
+    match (p1, p2) {
+        (None, None) => (BigFloat::signed_zero(n1 && n2, prec), 0),
+        (Some((m, bits, exp)), None) => {
+            let shift = if scaled { exp } else { 0 };
+            let val = BigFloat::round_dyadic(n1, &m, exp - shift - i64::from(bits), prec, false);
+            (val, shift)
+        }
+        (None, Some((m, bits, exp))) => {
+            let shift = if scaled { exp } else { 0 };
+            let val = BigFloat::round_dyadic(n2, &m, exp - shift - i64::from(bits), prec, false);
+            (val, shift)
+        }
+        (Some((m1, b1, e1)), Some((m2, b2, e2))) => {
+            let shift = if scaled { e1.max(e2) } else { 0 };
+            let val = add_finite((n1, &m1, b1, e1 - shift), (n2, &m2, b2, e2 - shift), prec);
+            if val.is_zero() {
+                (val, 0)
+            } else {
+                (val, shift)
+            }
+        }
     }
 }
 
