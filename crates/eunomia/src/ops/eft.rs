@@ -8,7 +8,8 @@
 
 use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
-use crate::traits::NumericElement;
+use crate::traits::{FloatElement, NumericElement};
+use crate::types::{Bf16, F16, F32, F64};
 
 /// Whether `mul_add` compiles to a single hardware instruction on this target.
 /// Without `std` only software `libm::fma` is available, so the kernels use
@@ -413,5 +414,227 @@ impl DivAssign for DoubleWord {
     #[inline(always)]
     fn div_assign(&mut self, rhs: Self) {
         *self = *self / rhs;
+    }
+}
+
+/// Generic Knuth's two-sum over any [`FloatElement`]: returns `(s, e)` with
+/// `a + b = s + e` exactly for finite values whose intermediates do not overflow.
+///
+/// Executes strictly in `T` with no widening, matching `leto-ops`'s
+/// `Weight<T>` contract for `f32`, `f64`, `F16`, and `Bf16`.
+#[inline(always)]
+#[must_use]
+pub fn two_sum_scalar<T: FloatElement>(a: T, b: T) -> (T, T) {
+    let s = a + b;
+    let b_virtual = s - a;
+    let a_virtual = s - b_virtual;
+    (s, (a - a_virtual) + (b - b_virtual))
+}
+
+/// Generic Dekker's fast two-sum over any [`FloatElement`]: returns `(s, e)`
+/// with `a + b = s + e` exactly when `|a| >= |b|` or `a == 0` (and intermediates
+/// do not overflow).
+#[inline(always)]
+#[must_use]
+pub fn fast_two_sum_scalar<T: FloatElement>(a: T, b: T) -> (T, T) {
+    let s = a + b;
+    (s, b - (s - a))
+}
+
+/// Floating-point scalars providing error-free transformations (`two_sum`,
+/// `fast_two_sum`, and `two_prod`).
+pub trait EftScalar: FloatElement {
+    /// Knuth's two-sum: `(s, e)` with `self + b = s + e` away from overflow.
+    #[must_use]
+    fn two_sum(self, b: Self) -> (Self, Self) {
+        two_sum_scalar(self, b)
+    }
+
+    /// Dekker's fast two-sum: `(s, e)` with `self + b = s + e` when
+    /// `|self| >= |b|` or `self == 0`.
+    #[must_use]
+    fn fast_two_sum(self, b: Self) -> (Self, Self) {
+        fast_two_sum_scalar(self, b)
+    }
+
+    /// Error-free product: `(p, e)` with `self * b = p + e` away from overflow
+    /// and subnormal underflow.
+    #[must_use]
+    fn two_prod(self, b: Self) -> (Self, Self);
+}
+
+/// Generic error-free product over any [`EftScalar`].
+#[inline(always)]
+#[must_use]
+pub fn two_prod_scalar<T: EftScalar>(a: T, b: T) -> (T, T) {
+    a.two_prod(b)
+}
+
+impl EftScalar for f64 {
+    #[inline(always)]
+    fn two_sum(self, b: Self) -> (Self, Self) {
+        two_sum(self, b)
+    }
+
+    #[inline(always)]
+    fn fast_two_sum(self, b: Self) -> (Self, Self) {
+        fast_two_sum(self, b)
+    }
+
+    #[inline(always)]
+    fn two_prod(self, b: Self) -> (Self, Self) {
+        two_prod(self, b)
+    }
+}
+
+impl EftScalar for f32 {
+    #[inline(always)]
+    fn two_sum(self, b: Self) -> (Self, Self) {
+        two_sum_f32(self, b)
+    }
+
+    #[inline(always)]
+    fn fast_two_sum(self, b: Self) -> (Self, Self) {
+        fast_two_sum_f32(self, b)
+    }
+
+    #[inline(always)]
+    fn two_prod(self, b: Self) -> (Self, Self) {
+        two_prod_f32(self, b)
+    }
+}
+
+impl EftScalar for F64 {
+    #[inline(always)]
+    fn two_sum(self, b: Self) -> (Self, Self) {
+        let (s, e) = two_sum(self.0, b.0);
+        (Self(s), Self(e))
+    }
+
+    #[inline(always)]
+    fn fast_two_sum(self, b: Self) -> (Self, Self) {
+        let (s, e) = fast_two_sum(self.0, b.0);
+        (Self(s), Self(e))
+    }
+
+    #[inline(always)]
+    fn two_prod(self, b: Self) -> (Self, Self) {
+        let (p, e) = two_prod(self.0, b.0);
+        (Self(p), Self(e))
+    }
+}
+
+impl EftScalar for F32 {
+    #[inline(always)]
+    fn two_sum(self, b: Self) -> (Self, Self) {
+        let (s, e) = two_sum_f32(self.0, b.0);
+        (Self(s), Self(e))
+    }
+
+    #[inline(always)]
+    fn fast_two_sum(self, b: Self) -> (Self, Self) {
+        let (s, e) = fast_two_sum_f32(self.0, b.0);
+        (Self(s), Self(e))
+    }
+
+    #[inline(always)]
+    fn two_prod(self, b: Self) -> (Self, Self) {
+        let (p, e) = two_prod_f32(self.0, b.0);
+        (Self(p), Self(e))
+    }
+}
+
+impl EftScalar for F16 {
+    #[inline(always)]
+    fn two_prod(self, b: Self) -> (Self, Self) {
+        let p = self * b;
+        // Exact product of two binary16 values fits exactly in binary32 (<= 22 bits).
+        let exact = self.to_f32() * b.to_f32();
+        (p, Self::from_f32(exact - p.to_f32()))
+    }
+}
+
+impl EftScalar for Bf16 {
+    #[inline(always)]
+    fn two_prod(self, b: Self) -> (Self, Self) {
+        let p = self * b;
+        // Exact product of two bfloat16 values fits exactly in binary32 (<= 16 bits).
+        let exact = self.to_f32() * b.to_f32();
+        (p, Self::from_f32(exact - p.to_f32()))
+    }
+}
+
+#[cfg(test)]
+mod generic_tests {
+    use super::{fast_two_sum_scalar, two_prod_scalar, two_sum_scalar, EftScalar};
+    use crate::traits::FloatElement;
+    use crate::types::{Bf16, F16, F32, F64};
+
+    fn roundtrip_two_sum<T: FloatElement>(a: T, b: T) -> (T, T) {
+        two_sum_scalar(a, b)
+    }
+
+    fn roundtrip_fast_two_sum<T: FloatElement>(a: T, b: T) -> (T, T) {
+        fast_two_sum_scalar(a, b)
+    }
+
+    fn roundtrip_two_prod<T: EftScalar>(a: T, b: T) -> (T, T) {
+        two_prod_scalar(a, b)
+    }
+
+    #[test]
+    fn generic_eft_f64_and_wrapped() {
+        let (a, b) = (1.0_f64, 1e-20_f64);
+        let (s, e) = roundtrip_two_sum(a, b);
+        assert_eq!(s, 1.0);
+        assert_eq!(e, 1e-20);
+        let (sf, ef) = roundtrip_fast_two_sum(a, b);
+        assert_eq!((sf, ef), (s, e));
+        let (ws, we) = roundtrip_two_sum(F64(a), F64(b));
+        assert_eq!((ws.0, we.0), (s, e));
+
+        let x = 1.0_f64 + 2.0_f64.powi(-27);
+        let y = 1.0_f64 + 2.0_f64.powi(-27);
+        let (p, pe) = roundtrip_two_prod(x, y);
+        assert_eq!(p, 1.0 + 2.0_f64.powi(-26));
+        assert_eq!(pe, 2.0_f64.powi(-54));
+        let (wp, wpe) = roundtrip_two_prod(F64(x), F64(y));
+        assert_eq!((wp.0, wpe.0), (p, pe));
+    }
+
+    #[test]
+    fn generic_eft_f32_and_wrapped() {
+        let (a, b) = (1.0_f32, 2.0_f32.powi(-30));
+        let (s, e) = roundtrip_two_sum(a, b);
+        assert_eq!(s, 1.0);
+        assert_eq!(e, 2.0_f32.powi(-30));
+        let (sf, ef) = roundtrip_fast_two_sum(a, b);
+        assert_eq!((sf, ef), (s, e));
+        let (ws, we) = roundtrip_two_sum(F32(a), F32(b));
+        assert_eq!((ws.0, we.0), (s, e));
+
+        let x = 1.0_f32 + 2.0_f32.powi(-12);
+        let (p, pe) = roundtrip_two_prod(x, x);
+        assert_eq!(p, 1.0 + 2.0_f32.powi(-11));
+        assert_eq!(pe, 2.0_f32.powi(-24));
+        let (wp, wpe) = roundtrip_two_prod(F32(x), F32(x));
+        assert_eq!((wp.0, wpe.0), (p, pe));
+    }
+
+    #[test]
+    fn generic_eft_f16_and_bf16() {
+        let (a16, b16) = (F16::from_f32(1.0), F16::from_f32(2.0_f32.powi(-12)));
+        let (s16, e16) = roundtrip_two_sum(a16, b16);
+        assert_eq!(s16.to_f32() + e16.to_f32(), a16.to_f32() + b16.to_f32());
+        let x16 = F16::from_f32(1.0 + 2.0_f32.powi(-6));
+        let (p16, pe16) = roundtrip_two_prod(x16, x16);
+        assert_eq!(p16.to_f32() + pe16.to_f32(), x16.to_f32() * x16.to_f32());
+
+        let (ab, bb) = (Bf16::from_f32(1.0), Bf16::from_f32(2.0_f32.powi(-10)));
+        let (sb, eb) = roundtrip_two_sum(ab, bb);
+        assert_eq!(sb.to_f32() + eb.to_f32(), ab.to_f32() + bb.to_f32());
+        let xb = Bf16::from_f32(1.0 + 2.0_f32.powi(-4));
+        let (pb, peb) = roundtrip_two_prod(xb, xb);
+        assert_eq!(pb.to_f32() + peb.to_f32(), xb.to_f32() * xb.to_f32());
     }
 }
