@@ -231,16 +231,13 @@ where
     }
     let mut acc = scale;
     while let Some((base, exp)) = iter.next() {
-        if exp == 0 {
-            continue;
-        }
         let power = base.powu(exp);
         let next = acc * power;
         if !(is_unclamped_normal(power) & is_unclamped_normal(next)) {
             // acc is known normal. An exact-zero base needs only sign and
             // nonfinite classification for the remaining factors; do not
             // normalize acc or evaluate further powers.
-            if base == T::ZERO {
+            if exp != 0 && base == T::ZERO {
                 return carried_power_product_zero_tail(
                     is_negative_sign(acc) ^ factor_negative(base, exp),
                     iter,

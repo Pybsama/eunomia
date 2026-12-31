@@ -692,3 +692,35 @@ fn sign_only_zero_products_match_signum_for_all_reduced_encodings() {
     sign_widening_witness(DoubleWord::from_raw(1.0, -f64::EPSILON / 4.0));
     sign_widening_witness(DoubleWord::from_raw(-1.0, f64::EPSILON / 4.0));
 }
+
+#[test]
+fn zero_power_preserves_existing_normal_path_word_normalization() {
+    // DoubleWord carries a high and low word; multiplication by ONE can
+    // renormalize a raw (noncanonical) pair even when its value is unchanged.
+    // Preserve the existing normal-path schedule for exponent zero.
+    let cases = [
+        (
+            DoubleWord::from_raw(1.0, f64::EPSILON),
+            1.0 + f64::EPSILON,
+            0.0,
+        ),
+        (
+            DoubleWord::from_raw(1.0 + f64::EPSILON, f64::EPSILON / 2.0),
+            1.0 + 2.0 * f64::EPSILON,
+            -f64::EPSILON / 2.0,
+        ),
+    ];
+    for (raw, hi, lo) in cases {
+        let value = carried_power_product(raw, [(DoubleWord::NAN, 0)]);
+        assert_eq!(value.hi.to_bits(), hi.to_bits());
+        assert_eq!(value.lo.to_bits(), lo.to_bits());
+    }
+    assert_eq!(
+        carried_power_product(F32(1.25), [(F32::NAN, 0), (F32::INFINITY, 0)]),
+        F32(1.25)
+    );
+    assert_eq!(
+        carried_power_product(F64(1.25), [(F64::NAN, 0), (F64::INFINITY, 0)]),
+        F64(1.25)
+    );
+}
