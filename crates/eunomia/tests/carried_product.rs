@@ -591,3 +591,136 @@ fn carried_product_paths_are_allocation_free() {
     assert!(sum.is_finite() && sum > 0.0);
     assert_eq!(before, after, "carried_power_product must not allocate");
 }
+
+#[test]
+fn exact_zero_tail_consumes_each_factor_once_and_preserves_parity() {
+    // Test both entry routes (zero coefficient and first normal-path exact
+    // zero) and the cold route reached after an overflowing finite factor.
+    for (scale, factors, negative) in [
+        (
+            -0.0_f64,
+            [(-f64::MAX, 3), (f64::NAN, 0), (f64::MAX, 2)],
+            false,
+        ),
+        (2.0, [(-0.0, 1), (-f64::MAX, 2), (f64::INFINITY, 0)], true),
+        (2.0, [(-f64::MAX, 3), (0.0, 1), (f64::NAN, 0)], true),
+    ] {
+        let seen = Cell::new(0);
+        let value = carried_power_product(
+            scale,
+            factors.into_iter().inspect(|_| seen.set(seen.get() + 1)),
+        );
+        assert_signed_zero_f64(value, negative);
+        assert_eq!(seen.get(), factors.len());
+    }
+
+    assert_signed_zero_f32(
+        carried_power_product(2.0_f32, [(-0.0, 3), (-f32::MAX, 2), (f32::NAN, 0)]),
+        true,
+    );
+    assert_signed_zero_f32(
+        carried_power_product(-0.0_f32, [(-f32::MAX, 3), (0.0, 1)]),
+        false,
+    );
+
+    // Even after a true indeterminate has established NaN, an arbitrary
+    // one-pass iterator is consumed exactly once; zero powers still ignore
+    // NaN/infinity, but positive powers of nonfinite inputs do not.
+    let seen = Cell::new(0);
+    let factors = [(f64::INFINITY, 1), (f64::NAN, 0), (2.0, 3)];
+    assert!(carried_power_product(
+        0.0_f64,
+        factors.into_iter().inspect(|_| seen.set(seen.get() + 1)),
+    )
+    .is_nan());
+    assert_eq!(seen.get(), factors.len());
+    assert!(carried_power_product(2.0_f32, [(0.0, 1), (f32::NAN, 1)]).is_nan());
+
+    // Finite-only and extended representations use the same shared parity
+    // predicate, not a native-float-specific substitute.
+    assert_eq!(
+        carried_power_product(F8::ZERO, [(F8::MAX_VALUE, 2)]),
+        F8::ZERO
+    );
+    assert_eq!(
+        carried_power_product(
+            DoubleWord::from_f64(1.0),
+            [
+                (DoubleWord::from_f64(-0.0), 1),
+                (DoubleWord::from_f64(-2.0), 2),
+            ],
+        )
+        .signum(),
+        DoubleWord::from_f64(-1.0)
+    );
+}
+
+fn sign_widening_witness<T: FloatElement>(value: T) {
+    if value.is_finite() && !value.is_nan() {
+        let expected = if value.signum() == T::ONE {
+            T::ZERO
+        } else {
+            T::from_f32(-0.0)
+        };
+        let actual = carried_power_product(T::ZERO, [(value, 1)]);
+        assert_eq!(actual.to_f64().to_bits(), expected.to_f64().to_bits());
+    }
+}
+
+#[test]
+fn sign_only_zero_products_match_signum_for_all_reduced_encodings() {
+    // Exhaustive reduced representations, independent of the new widening
+    // predicate. Include negative zero, subnormals and finite-only formats.
+    for bits in 0_u16..=u16::MAX {
+        sign_widening_witness(F16::from_bits(bits));
+        sign_widening_witness(Bf16::from_bits(bits));
+        if let Ok(bits) = u8::try_from(bits) {
+            sign_widening_witness(Bf8(bits));
+            sign_widening_witness(F8(bits));
+            if bits < 16 {
+                sign_widening_witness(Bf4(bits));
+                sign_widening_witness(F4(bits));
+            }
+        }
+    }
+    for value in [-0.0_f64, 0.0, -f64::from_bits(1), f64::MAX, -f64::MAX] {
+        sign_widening_witness(value);
+        sign_widening_witness(F64(value));
+        sign_widening_witness(DoubleWord::from_f64(value));
+    }
+    // The low word may have the opposite sign to the normalized high word.
+    sign_widening_witness(DoubleWord::from_raw(1.0, -f64::EPSILON / 4.0));
+    sign_widening_witness(DoubleWord::from_raw(-1.0, f64::EPSILON / 4.0));
+}
+
+#[test]
+fn zero_power_preserves_existing_normal_path_word_normalization() {
+    // DoubleWord carries a high and low word; multiplication by ONE can
+    // renormalize a raw (noncanonical) pair even when its value is unchanged.
+    // Preserve the existing normal-path schedule for exponent zero.
+    let cases = [
+        (
+            DoubleWord::from_raw(1.0, f64::EPSILON),
+            1.0 + f64::EPSILON,
+            0.0,
+        ),
+        (
+            DoubleWord::from_raw(1.0 + f64::EPSILON, f64::EPSILON / 2.0),
+            1.0 + 2.0 * f64::EPSILON,
+            -f64::EPSILON / 2.0,
+        ),
+    ];
+    for (raw, hi, lo) in cases {
+        let value = carried_power_product(raw, [(DoubleWord::NAN, 0)]);
+        assert_eq!(value.hi.to_bits(), hi.to_bits());
+        assert_eq!(value.lo.to_bits(), lo.to_bits());
+    }
+    assert_eq!(
+        carried_power_product(F32(1.25), [(F32::NAN, 0), (F32::INFINITY, 0)]),
+        F32(1.25)
+    );
+    assert_eq!(
+        carried_power_product(F64(1.25), [(F64::NAN, 0), (F64::INFINITY, 0)]),
+        F64(1.25)
+    );
+}

@@ -118,57 +118,50 @@ impl<T: FloatElement> CarriedProduct<T> {
         if exp == 0 {
             return self;
         }
-        let odd = (exp & 1) == 1;
-        if base.is_nan() {
-            return Self {
-                state: ProductState::Nan,
-            };
-        }
-        let neg_factor = odd && is_negative_sign(base);
-        if !base.is_finite() {
-            let state = match self.state {
-                ProductState::Finite(acc) => ProductState::Infinite {
-                    negative: acc.is_sign_negative() ^ neg_factor,
-                },
-                ProductState::Infinite { negative } => ProductState::Infinite {
-                    negative: negative ^ neg_factor,
-                },
-                ProductState::Zero { .. } | ProductState::Nan => ProductState::Nan,
-                ProductState::ExponentOverflow => ProductState::ExponentOverflow,
-            };
-            return Self { state };
-        }
-        if base == T::ZERO {
-            let state = match self.state {
-                ProductState::Finite(acc) => ProductState::Zero {
-                    negative: acc.is_sign_negative() ^ neg_factor,
-                },
-                ProductState::Zero { negative } => ProductState::Zero {
-                    negative: negative ^ neg_factor,
-                },
-                ProductState::Infinite { .. } | ProductState::Nan => ProductState::Nan,
-                ProductState::ExponentOverflow => ProductState::ExponentOverflow,
-            };
-            return Self { state };
-        }
         let state = match self.state {
-            ProductState::Finite(acc) => match CarriedFinite::from_finite(base) {
-                Some(carried_base) => match acc.checked_mul_powu(carried_base, exp) {
-                    Some(next) => ProductState::Finite(next),
-                    None => ProductState::ExponentOverflow,
-                },
-                None => ProductState::Zero {
-                    negative: acc.is_sign_negative() ^ neg_factor,
-                },
-            },
-            ProductState::Zero { negative } => ProductState::Zero {
-                negative: negative ^ neg_factor,
-            },
-            ProductState::Infinite { negative } => ProductState::Infinite {
-                negative: negative ^ neg_factor,
+            ProductState::Zero { negative } => match exact_zero_factor(negative, base, exp) {
+                Some(negative) => ProductState::Zero { negative },
+                None => ProductState::Nan,
             },
             ProductState::Nan => ProductState::Nan,
-            ProductState::ExponentOverflow => ProductState::ExponentOverflow,
+            ProductState::ExponentOverflow => {
+                if base.is_nan() {
+                    ProductState::Nan
+                } else {
+                    ProductState::ExponentOverflow
+                }
+            }
+            ProductState::Infinite { negative } => {
+                if base.is_nan() || base == T::ZERO {
+                    ProductState::Nan
+                } else {
+                    ProductState::Infinite {
+                        negative: negative ^ factor_negative(base, exp),
+                    }
+                }
+            }
+            ProductState::Finite(acc) => {
+                if base.is_nan() {
+                    ProductState::Nan
+                } else if !base.is_finite() {
+                    ProductState::Infinite {
+                        negative: acc.is_sign_negative() ^ factor_negative(base, exp),
+                    }
+                } else if base == T::ZERO {
+                    ProductState::Zero {
+                        negative: acc.is_sign_negative() ^ factor_negative(base, exp),
+                    }
+                } else if let Some(carried_base) = CarriedFinite::from_finite(base) {
+                    match acc.checked_mul_powu(carried_base, exp) {
+                        Some(next) => ProductState::Finite(next),
+                        None => ProductState::ExponentOverflow,
+                    }
+                } else {
+                    ProductState::Zero {
+                        negative: acc.is_sign_negative() ^ factor_negative(base, exp),
+                    }
+                }
+            }
         };
         Self { state }
     }
@@ -245,6 +238,39 @@ where
     acc
 }
 
+/// Sign of an unsigned power, including an exact-zero base.
+#[inline(always)]
+fn factor_negative<T: FloatElement>(base: T, exp: u32) -> bool {
+    exp & 1 != 0 && is_negative_sign(base)
+}
+
+/// Update an established exact-zero product without evaluating a power.
+/// An actual nonfinite factor makes the result NaN, but exponent zero is +1.
+#[inline(always)]
+fn exact_zero_factor<T: FloatElement>(negative: bool, base: T, exp: u32) -> Option<bool> {
+    if exp == 0 {
+        Some(negative)
+    } else if base.is_finite() {
+        Some(negative ^ factor_negative(base, exp))
+    } else {
+        None
+    }
+}
+
+#[inline]
+fn carried_power_product_zero_tail<T, I>(negative: bool, iter: I) -> T
+where
+    T: FloatElement,
+    I: Iterator<Item = (T, u32)>,
+{
+    // Preserve single-pass iterator consumption even if NaN is established.
+    let mut sign = Some(negative);
+    for (base, exp) in iter {
+        sign = sign.and_then(|negative| exact_zero_factor(negative, base, exp));
+    }
+    sign.map_or(T::NAN, signed_zero::<T>)
+}
+
 #[cold]
 #[inline(never)]
 fn carried_power_product_scale_cold<T, I>(scale: T, iter: I) -> T
@@ -252,6 +278,10 @@ where
     T: FloatElement,
     I: Iterator<Item = (T, u32)>,
 {
+    // Keep zero-tail dispatch outside the common inlined normal path.
+    if scale == T::ZERO {
+        return carried_power_product_zero_tail(is_negative_sign(scale), iter);
+    }
     carried_power_product_cold(CarriedProduct::from_scalar(scale), iter)
 }
 
@@ -262,6 +292,15 @@ where
     T: FloatElement,
     I: Iterator<Item = (T, u32)>,
 {
+    // acc is known normal. An exact-zero base needs only sign and
+    // nonfinite classification for the remaining factors; do not
+    // normalize acc or evaluate further powers.
+    if exp != 0 && base == T::ZERO {
+        return carried_power_product_zero_tail(
+            is_negative_sign(acc) ^ factor_negative(base, exp),
+            iter,
+        );
+    }
     let carried = CarriedProduct::from_scalar(acc).mul_powu(base, exp);
     carried_power_product_cold(carried, iter)
 }
