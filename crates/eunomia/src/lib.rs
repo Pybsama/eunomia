@@ -6,6 +6,7 @@
 
 extern crate alloc;
 
+pub mod bigfloat;
 pub mod convert;
 pub mod exact;
 mod impls;
@@ -18,6 +19,7 @@ mod traits;
 mod types;
 
 // Re-export exact arbitrary-precision types
+pub use bigfloat::BigFloat;
 pub use exact::{BigInt, Rational};
 
 // Re-export certified interval arithmetic types

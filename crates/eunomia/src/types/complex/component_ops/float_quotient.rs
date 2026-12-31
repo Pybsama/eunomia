@@ -40,6 +40,9 @@ macro_rules! reduced_quotient {
 /// product.
 #[inline]
 pub(in crate::types::complex) fn float_quotient<T: Any>(operands: &mut [Complex<T>; 2]) -> bool {
+    if super::dispatch::for_component_ref(operands, crate::bigfloat::complex_ops::div_complex) {
+        return true;
+    }
     first_component!(
         operands,
         quotient64,

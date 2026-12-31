@@ -43,7 +43,7 @@ impl BigInt {
     }
 
     /// Construct from a sign flag and little-endian `u32` limbs.
-    fn from_parts(neg: bool, mut limbs: Vec<u32>) -> Self {
+    pub(crate) fn from_parts(neg: bool, mut limbs: Vec<u32>) -> Self {
         while limbs.last() == Some(&0) {
             limbs.pop();
         }

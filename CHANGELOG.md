@@ -4,6 +4,13 @@ All notable changes to Eunomia are documented here.
 
 ## [Unreleased]
 
+## [0.14.5] - 2026-12-31
+
+### Added
+
+- [minor] Added pure `#![no_std]` + `alloc` arbitrary-precision binary floating-point scalar `BigFloat` (`eunomia::bigfloat`, re-exported as `eunomia::BigFloat`) with runtime significand precision (`p >= 2`), IEEE 754 / GNU MPFR round-to-nearest-even arithmetic (`+`, `-`, `*`, `/`, `sqrt`), hex-float formatting/parsing, and correctly rounded real transcendentals (`pi`, `ln_2`, `exp`, `ln`, `sin`/`cos`/`tan`, `asin`/`acos`/`atan`/`atan2`, `sinh`/`cosh`/`tanh`, `asinh`/`acosh`/`atanh`) (#393).
+- [minor] Added GNU MPC / C99 Annex G arbitrary-precision complex arithmetic on `Complex<BigFloat>` with shared runtime precision (`with_precision`, `from_re_im`, `precision`, `parts_precision`, `has_shared_precision`, `to_precision`), correctly rounded `+`, `-`, `*`, `/`, `exp`, `ln`, `sqrt`, `pow`/`powc`/`powf`/`powi`, `sin`/`cos`/`tan` and inverses, `sinh`/`cosh`/`tanh` and inverses, `abs`/`norm`/`norm_sqr`, `arg`, `conj`, and `proj`, verified bit-exact against GNU MPC 1.4.1 at 53, 113, and 256 bits across generic, Annex G signed-zero/branch-cut, and axis-aligned inputs (#393).
+
 ## [0.14.4] - 2026-12-31
 
 ### Fixed
