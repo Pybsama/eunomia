@@ -79,11 +79,11 @@ pub(crate) fn mul_complex(a: &Complex<BigFloat>, b: &Complex<BigFloat>) -> Compl
     let im =
         a.re.mul_prec(&b.im, p)
             .add_prec(&a.im.mul_prec(&b.re, p), p);
-    if !re.is_nan() || !im.is_nan() {
-        return Complex::new(re, im);
-    }
     let a_inf = a.re.is_infinite() || a.im.is_infinite();
     let b_inf = b.re.is_infinite() || b.im.is_infinite();
+    if (!re.is_nan() || !im.is_nan()) && !(a_inf && b_inf && (re.is_nan() || im.is_nan())) {
+        return Complex::new(re, im);
+    }
     let mut recalc = false;
     let mut ac = a.re.clone();
     let mut bd = a.im.clone();
@@ -170,12 +170,25 @@ pub(crate) fn div_complex(a: &Complex<BigFloat>, b: &Complex<BigFloat>) -> Compl
         return Complex::new(re, im);
     }
     if a_inf {
-        let re =
-            a.re.mul_prec(&b.re, p)
-                .add_prec(&a.im.mul_prec(&b.im, p), p);
-        let im =
-            a.im.mul_prec(&b.re, p)
-                .sub_prec(&a.re.mul_prec(&b.im, p), p);
+        let ar = if a.re.is_infinite() {
+            BigFloat::one(p).copysign(&a.re)
+        } else {
+            BigFloat::signed_zero(a.re.is_sign_negative(), p)
+        };
+        let ai = if a.im.is_infinite() {
+            BigFloat::one(p).copysign(&a.im)
+        } else {
+            BigFloat::signed_zero(a.im.is_sign_negative(), p)
+        };
+        let inf = BigFloat::infinity(p);
+        let re = inf.mul_prec(
+            &ar.mul_prec(&b.re, p).add_prec(&ai.mul_prec(&b.im, p), p),
+            p,
+        );
+        let im = inf.mul_prec(
+            &ai.mul_prec(&b.re, p).sub_prec(&ar.mul_prec(&b.im, p), p),
+            p,
+        );
         return Complex::new(re, im);
     }
     // Purely real or purely imaginary finite nonzero divisor: two scalar divisions,
@@ -206,50 +219,33 @@ pub(crate) fn div_complex(a: &Complex<BigFloat>, b: &Complex<BigFloat>) -> Compl
         };
         return Complex::new(re, im);
     }
-    // General finite nonzero divisor: rescale to avoid overflow/underflow.
-    let ea =
-        a.re.exponent()
-            .unwrap_or(i64::MIN)
-            .max(a.im.exponent().unwrap_or(i64::MIN));
-    let eb =
-        b.re.exponent()
-            .unwrap_or(i64::MIN)
-            .max(b.im.exponent().unwrap_or(i64::MIN));
-    if ea == i64::MIN {
-        // `a == 0 + 0i`
+    // General finite nonzero divisor: use unclipped scaled products so tiny
+    // components never underflow before cancellation/division.
+    if a.re.is_zero() && a.im.is_zero() {
         let nr = BigFloat::sum_of_two_products(&a.re, &b.re, &a.im, &b.im, false, p);
         let ni = BigFloat::sum_of_two_products(&a.im, &b.re, &a.re, &b.im, true, p);
         return Complex::new(nr, ni);
     }
-    let scale = ea.saturating_sub(eb);
-    let ar = a.re.mul_pow2(-ea);
-    let ai = a.im.mul_pow2(-ea);
-    let br = b.re.mul_pow2(-eb);
-    let bi = b.im.mul_pow2(-eb);
-
-    let re = div_component_exact(&ar, &br, &ai, &bi, false, scale, p);
-    let im = div_component_exact(&ai, &br, &ar, &bi, true, scale, p);
+    let re = div_component_exact(&a.re, &b.re, &a.im, &b.im, false, p);
+    let im = div_component_exact(&a.im, &b.re, &a.re, &b.im, true, p);
     Complex::new(re, im)
 }
 
-/// Correctly rounded `(u*v ± s*t) / (br^2 + bi^2) * 2^scale` where operands are
-/// normalized to `<= 1` and `(br, bi)` are finite nonzero.
+/// Correctly rounded `(u*v ± s*t) / (br^2 + bi^2)` where `(br, bi)` are finite nonzero.
 fn div_component_exact(
     u: &BigFloat,
     v: &BigFloat,
     s: &BigFloat,
     t: &BigFloat,
     sub: bool,
-    scale: i64,
     p: u32,
 ) -> BigFloat {
-    // Check exact zero numerator first (guaranteed termination on exact zeros).
     let check_prec = u
         .prec
         .saturating_add(v.prec)
         .max(s.prec.saturating_add(t.prec))
         .saturating_add(4);
-    let num_exact = BigFloat::sum_of_two_products(u, v, s, t, sub, check_prec);
+    let (num_exact, _) = BigFloat::sum_of_two_products_scaled(u, v, s, t, sub, check_prec);
     if num_exact.is_zero() {
         return num_exact.to_precision(p);
     }
@@ -258,30 +254,70 @@ fn div_component_exact(
     let mut extra = 24_u32;
     loop {
         let w = p.saturating_add(extra);
-        let num = BigFloat::sum_of_two_products(u, v, s, t, sub, w.saturating_add(16));
-        let den = BigFloat::sum_of_two_products(br, br, bi, bi, false, w.saturating_add(16));
-        let q = num.div_prec(&den, w).mul_pow2(scale);
-        if !q.is_finite() {
-            return q.to_precision(p);
-        }
-        if let Some(rounded) = q.can_round(8, p) {
-            return rounded;
+        let (num, num_shift) =
+            BigFloat::sum_of_two_products_scaled(u, v, s, t, sub, w.saturating_add(16));
+        let (den, den_shift) =
+            BigFloat::sum_of_two_products_scaled(br, br, bi, bi, false, w.saturating_add(16));
+        let q_raw = num.div_prec(&den, w);
+        let shift = num_shift - den_shift;
+        if let Some(qe) = q_raw.exponent() {
+            let final_exp = qe.saturating_add(shift);
+            if final_exp > BigFloat::EMAX + 1 {
+                return BigFloat::signed_infinity(q_raw.is_sign_negative(), p);
+            }
+            if final_exp < BigFloat::EMIN - 2 {
+                return BigFloat::signed_zero(q_raw.is_sign_negative(), p);
+            }
+            if (BigFloat::EMIN..=BigFloat::EMAX).contains(&final_exp) {
+                let q = q_raw.mul_pow2(shift);
+                if let Some(rounded) = q.can_round(8, p) {
+                    return rounded;
+                }
+            }
         }
         if extra > p.saturating_mul(2).saturating_add(128) {
-            // Exact rational fallback for an exact rational midpoint.
-            return div_component_rational([u, v, s, t], sub, [br, bi], scale, p);
+            return div_component_rational([u, v, s, t], sub, [br, bi], p);
         }
         extra = extra.saturating_mul(2);
     }
 }
 
-/// Exact integer-ratio fallback when `(u*v ± s*t)/(br^2 + bi^2)` lands on an
-/// exact rounding midpoint.
+/// Combine `p1 * 2^e1 + p2 * 2^e2` into `(val, exp2, sticky)` without huge shifts.
+fn bounded_dyadic_sum(
+    p1: BigInt,
+    e1: i64,
+    p2: BigInt,
+    e2: i64,
+    min_gap: usize,
+) -> (BigInt, i64, i8) {
+    if p1.is_zero() {
+        return (p2, e2, 0);
+    }
+    if p2.is_zero() {
+        return (p1, e1, 0);
+    }
+    let b1 = e1 + bit_len(p1.mag_limbs()) as i64;
+    let b2 = e2 + bit_len(p2.mag_limbs()) as i64;
+    let ((big, eb, bbig), (small, es, bsmall)) = if b1 >= b2 {
+        ((p1, e1, b1), (p2, e2, b2))
+    } else {
+        ((p2, e2, b2), (p1, e1, b1))
+    };
+    if bbig - bsmall > min_gap as i64 {
+        let sgn = if small.is_negative() { -1 } else { 1 };
+        return (big, eb, sgn);
+    }
+    let base = eb.min(es);
+    let sum = (big << (eb - base) as usize) + (small << (es - base) as usize);
+    (sum, base, 0)
+}
+
+/// Exact integer-ratio fallback when `(u*v ± s*t)/(br^2 + bi^2)` lands on or
+/// near an exact rounding midpoint (or `EMIN - 1` underflow threshold).
 fn div_component_rational(
     [u, v, s, t]: [&BigFloat; 4],
     sub: bool,
     [br, bi]: [&BigFloat; 2],
-    scale: i64,
     p: u32,
 ) -> BigFloat {
     let to_dyadic = |x: &BigFloat| -> (BigInt, i64) {
@@ -302,28 +338,36 @@ fn div_component_rational(
 
     let p1 = &iu * &iv;
     let e1 = eu + ev;
-    let p2 = &is * &it;
+    let p2_raw = &is * &it;
+    let p2 = if sub { -p2_raw } else { p2_raw };
     let e2 = es + et;
-    let num_e = e1.min(e2);
-    let p1s = p1 << (e1 - num_e) as usize;
-    let p2s = p2 << (e2 - num_e) as usize;
-    let num_i = if sub { p1s - p2s } else { p1s + p2s };
-
-    let d1 = &ibr * &ibr;
-    let ed1 = 2 * ebr;
-    let d2 = &ibi * &ibi;
-    let ed2 = 2 * ebi;
-    let den_e = ed1.min(ed2);
-    let den_i = (d1 << (ed1 - den_e) as usize) + (d2 << (ed2 - den_e) as usize);
+    let min_gap = (p as usize) * 2 + 256;
+    let (num_i, num_e, num_tail) = bounded_dyadic_sum(p1, e1, p2, e2, min_gap);
+    let (den_i, den_e, den_tail) =
+        bounded_dyadic_sum(&ibr * &ibr, 2 * ebr, &ibi * &ibi, 2 * ebi, min_gap);
 
     let neg = num_i.is_negative();
     let num_m = num_i.mag_limbs();
     let den_m = den_i.mag_limbs();
     let nb = bit_len(num_m) as i64;
     let db = bit_len(den_m) as i64;
-    let shift = (i64::from(p) + 2 + db - nb).max(0) as usize;
-    let scaled = shl_mag(num_m, shift);
-    let (q, r) = super::limbs::div_rem_fast(&scaled, den_m);
-    let exp2 = num_e - den_e + scale - shift as i64;
-    BigFloat::round_dyadic(neg, &q, exp2, p, !r.is_empty())
+    let shift = (i64::from(p) + 4 + db - nb).max(0) as usize;
+    let mut scaled = shl_mag(num_m, shift);
+    let (mut q, r) = super::limbs::div_rem_fast(&scaled, den_m);
+    let mut sticky = !r.is_empty();
+    // Account for tiny truncated tail if quotient happened to be exact.
+    if !sticky && (num_tail != 0 || den_tail != 0) {
+        let num_dir = if neg { -num_tail } else { num_tail };
+        // `num_dir > 0` increases `|q|`; `den_tail > 0` decreases `|q|`.
+        if num_dir > 0 && den_tail == 0 {
+            sticky = true;
+        } else if num_dir < 0 || den_tail > 0 {
+            scaled = crate::exact::bigint::sub_mag(&scaled, &[1]);
+            let (q2, _) = super::limbs::div_rem_fast(&scaled, den_m);
+            q = q2;
+            sticky = true;
+        }
+    }
+    let exp2 = num_e - den_e - shift as i64;
+    BigFloat::round_dyadic(neg, &q, exp2, p, sticky)
 }
