@@ -1,6 +1,6 @@
 use crate::convert::{
-    compare_encoded, is_nan_encoded, narrow, narrow_finite, odd_rounded, widen, widen_finite,
-    Finite, Ieee,
+    compare_encoded, is_nan_encoded, is_normal_encoded, narrow, narrow_finite, odd_rounded, widen,
+    widen_finite, Finite, Ieee,
 };
 use core::cmp::Ordering;
 
@@ -66,6 +66,11 @@ macro_rules! float_semantic_cmp {
             #[inline]
             pub(crate) fn encoded_is_nan(self) -> bool {
                 is_nan_encoded::<$policy, $exp, $mant>(u16::from(self.0))
+            }
+
+            #[inline(always)]
+            pub(crate) fn encoded_is_normal(self) -> bool {
+                is_normal_encoded::<$exp, $mant>(u16::from(self.0))
             }
         }
 

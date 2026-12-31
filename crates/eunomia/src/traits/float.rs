@@ -3,7 +3,7 @@
 
 use super::{private, NumericElement, RealElement};
 
-mod power;
+pub(crate) mod power;
 pub(crate) mod root;
 
 /// Float-specific capabilities.
@@ -114,6 +114,28 @@ pub trait FloatElement: private::Sealed + NumericElement + RealElement {
     #[inline]
     fn from_count_reciprocal(n: usize) -> Self {
         Self::from_f32(crate::convert::count::odd_rounded_count_reciprocal(n))
+    }
+
+    /// Whether `self` is in the format's normal floating-point range: finite,
+    /// nonzero, and not subnormal.
+    ///
+    /// This is the cheap classification used to guard fast-path arithmetic
+    /// before deferring to exponent-carried evaluation when an operand or
+    /// intermediate leaves normal range.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use eunomia::FloatElement;
+    ///
+    /// assert!(FloatElement::is_normal(1.0_f64));
+    /// assert!(!FloatElement::is_normal(0.0_f64));
+    /// assert!(!FloatElement::is_normal(f64::from_bits(1)));
+    /// assert!(!FloatElement::is_normal(f64::INFINITY));
+    /// ```
+    #[inline(always)]
+    fn is_normal(self) -> bool {
+        self.to_f32().is_normal()
     }
 
     /// Return the floor binary exponent of a finite, nonzero value.
@@ -388,6 +410,33 @@ pub trait FloatElement: private::Sealed + NumericElement + RealElement {
         } else {
             Self::from_f32(libm::copysignf(1.0, x))
         }
+    }
+
+    /// `self` raised to an unsigned integer power `exp` via repeated squaring.
+    ///
+    /// Honours the full `u32` exponent range by multiplication only: `exp = 0`
+    /// returns `1` for every input (including `±0`, `±∞`, and `NaN`), `exp ≥ 1`
+    /// preserves negative-base and signed-zero parity (`(-0.0).powu(3)` is
+    /// `-0.0`, `(-0.0).powu(2)` is `+0.0`).
+    ///
+    /// While every intermediate stays normal and unclamped, the relative error
+    /// is at most `(1 + u)^(exp − 1) − 1`, where `u` is the format's unit
+    /// roundoff. Use [`CarriedFinite`](crate::CarriedFinite) or
+    /// [`carried_power_product`](crate::carried_power_product) when
+    /// intermediate powers may overflow or become subnormal in a multi-factor
+    /// product.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use eunomia::FloatElement;
+    ///
+    /// assert_eq!(FloatElement::powu(2.0_f64, 10), 1024.0);
+    /// assert_eq!(FloatElement::powu(-1.0_f64, u32::MAX), -1.0);
+    /// ```
+    #[inline]
+    fn powu(self, exp: u32) -> Self {
+        power::nth_power(self, exp)
     }
 
     /// `self` raised to an integer power via exponentiation by squaring.

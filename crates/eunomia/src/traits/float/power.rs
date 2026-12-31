@@ -27,7 +27,13 @@ use super::{FloatElement, NumericElement};
 /// bound holds.
 #[inline(always)]
 pub(super) fn nth_power<T: NumericElement>(base: T, exp: u32) -> T {
-    square_and_multiply(base, exp, T::ONE, |left, right| left * right)
+    match exp {
+        0 => T::ONE,
+        1 => base,
+        2 => base * base,
+        3 => (base * base) * base,
+        _ => square_and_multiply(base, exp, T::ONE, |left, right| left * right),
+    }
 }
 
 /// The squaring schedule of [`nth_power`] over any associative product, so that the exponent-carrying
@@ -53,6 +59,30 @@ pub(super) fn square_and_multiply<M: Copy>(
         }
     }
     acc
+}
+
+/// Fallible variant of [`square_and_multiply`] for checked associative products
+/// (such as [`CarriedFinite::checked_powu`](crate::CarriedFinite::checked_powu)).
+#[inline(always)]
+pub(crate) fn try_square_and_multiply<M: Copy>(
+    mut base: M,
+    mut exp: u32,
+    one: M,
+    mut multiply: impl FnMut(M, M) -> Option<M>,
+) -> Option<M> {
+    let mut acc = one;
+    while exp > 0 {
+        if exp & 1 == 1 {
+            acc = multiply(acc, base)?;
+        }
+        exp >>= 1;
+        // A square is formed only while a higher bit remains: the one after
+        // the last bit would never be read.
+        if exp > 0 {
+            base = multiply(base, base)?;
+        }
+    }
+    Some(acc)
 }
 
 /// `base^n` for a signed exponent: the positive power, or for a negative exponent its reciprocal,
@@ -203,54 +233,27 @@ fn upward_power_may_be_subnormal<T: FloatElement>(quotient: T) -> bool {
     (!quadrupled.is_finite() && !quadrupled.is_nan()) || saturates(quadrupled)
 }
 
-/// A power as `significand·2^exponent` with the significand of magnitude in `[1, 2)`, so that
-/// squaring leaves the range of `T` only when the power itself does.
-#[derive(Clone, Copy)]
-struct Carried<T> {
-    significand: T,
-    exponent: i32,
-}
-
-impl<T: FloatElement> Carried<T> {
-    /// The product, renormalized by one exact halving when the significands reach `2`.
-    #[inline(always)]
-    fn multiply(self, other: Self) -> Self {
-        let product = self.significand * other.significand;
-        // Magnitudes in `[1, 2)` multiply to `[1, 4)`: finite, nonzero, binary exponent 0 or 1.
-        let carry = product
-            .binary_exponent()
-            .expect("invariant: a product of significands in [1, 2) is finite and nonzero");
-        Self {
-            significand: product.scale_binary(-carry),
-            exponent: self
-                .exponent
-                .saturating_add(other.exponent)
-                .saturating_add(carry),
-        }
-    }
-}
-
 /// `base^-exp` for a finite nonzero `base` of binary exponent `base_exponent`, formed as a
-/// [`Carried`] power so that no intermediate is subnormal: the reciprocal of the significand
-/// scaled by the negated exponent.
+/// [`CarriedFinite`](crate::CarriedFinite) power so that no intermediate is subnormal:
+/// the reciprocal of the significand scaled by the negated exponent.
 #[inline(always)]
 fn carried_reciprocal_power<T: FloatElement>(base: T, base_exponent: i32, exp: u32) -> T {
-    let first = Carried {
-        significand: base.scale_binary(-base_exponent),
-        exponent: base_exponent,
-    };
-    let one = Carried {
-        significand: T::ONE,
-        exponent: 0,
-    };
-    let power = square_and_multiply(first, exp, one, Carried::multiply);
-    (T::ONE / power.significand).scale_binary(power.exponent.saturating_neg())
+    use crate::ops::carried::{clamp_exponent_to_i32, CarriedFinite};
+
+    let first =
+        CarriedFinite::from_normalized(base.scale_binary(-base_exponent), i64::from(base_exponent));
+    // Every `FloatElement` has `|binary_exponent| <= 1074`, so `|exponent| * u32::MAX < 5e12 << i64::MAX`.
+    let power = first
+        .checked_powu(exp)
+        .expect("invariant: float binary exponent times u32 fits i64");
+    (T::ONE / power.significand())
+        .scale_binary(clamp_exponent_to_i32(power.exponent().saturating_neg()))
 }
 
 /// Whether `power` is the clamped overflow of a finite-only format: the format
 /// has no infinity (its [`INFINITY`](NumericElement::INFINITY) is finite) and
 /// `power` has the largest finite magnitude.
 #[inline(always)]
-fn saturates<T: FloatElement>(power: T) -> bool {
+pub(crate) fn saturates<T: FloatElement>(power: T) -> bool {
     T::INFINITY.is_finite() && power.abs() == T::MAX_VALUE
 }
