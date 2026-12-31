@@ -122,6 +122,27 @@ impl<T: FloatElement + Neg<Output = T>> Complex<T> {
         }
     }
 
+    /// Projection onto the Riemann sphere (C99 Annex G `cproj`).
+    ///
+    /// Maps any value with an infinite real or imaginary part to
+    /// `+∞ + i·copysign(0, im)`. Leaves all finite values and NaN-only pairs
+    /// unchanged, preserving signed zeros.
+    #[inline]
+    pub fn proj(self) -> Self {
+        let re_inf = !self.re.is_finite() && !self.re.is_nan();
+        let im_inf = !self.im.is_finite() && !self.im.is_nan();
+        if re_inf || im_inf {
+            let im = if self.im.to_f64().is_sign_negative() {
+                -T::ZERO
+            } else {
+                T::ZERO
+            };
+            Self::new(T::INFINITY, im)
+        } else {
+            self
+        }
+    }
+
     /// Scale by a real factor.
     #[inline]
     pub fn scale(self, t: T) -> Self {
@@ -301,6 +322,52 @@ impl<T: FloatElement + Neg<Output = T>> Complex<T> {
             2.0 => Self::new(-magnitude, zero),
             _ => Self::new(zero, -magnitude),
         })
+    }
+
+    /// Raises `self` to a complex exponent following the principal branch
+    /// `z^w = exp(w · ln z)`.
+    ///
+    /// Edge conventions:
+    /// - `z^0 = 1 + 0i` for non-NaN `z` (including `0^0 = 1 + 0i`).
+    /// - `0^w = 0 + 0i` for `Re(w) > 0` with finite `Im(w)`.
+    /// - `0^w` with real `w < 0` delegates to [`powf`](Self::powf).
+    /// - `0^w` with `Re(w) == 0, Im(w) != 0`, `Re(w) < 0, Im(w) != 0`, or NaN
+    ///   components yields `NaN + NaN·i`.
+    /// - Real exponents (`exp.im == 0`) delegate to [`powf`](Self::powf),
+    ///   preserving exact axis powers and signed-zero branch cuts.
+    #[inline]
+    pub fn powc(self, exp: Self) -> Self {
+        if exp.re == T::ZERO && exp.im == T::ZERO {
+            if self.re.is_nan() || self.im.is_nan() {
+                return Self::new(T::NAN, T::NAN);
+            }
+            return Self::new(T::ONE, T::ZERO);
+        }
+        if self.re == T::ZERO && self.im == T::ZERO {
+            if exp.re.is_nan() || exp.im.is_nan() {
+                return Self::new(T::NAN, T::NAN);
+            }
+            if exp.re > T::ZERO && exp.im.is_finite() {
+                return Self::new(T::ZERO, T::ZERO);
+            }
+            if exp.re < T::ZERO && exp.im == T::ZERO {
+                return self.powf(exp.re);
+            }
+            return Self::new(T::NAN, T::NAN);
+        }
+        if exp.im == T::ZERO {
+            return self.powf(exp.re);
+        }
+        if self.re.is_finite() && self.im.is_finite() && exp.re.is_finite() && exp.im.is_finite() {
+            let (re, im) = (self.re.to_f64(), self.im.to_f64());
+            let (w_re, w_im) = (exp.re.to_f64(), exp.im.to_f64());
+            let ln_r = log_magnitude(re, im);
+            let theta = libm::atan2(im, re);
+            let product = Complex::new(w_re * ln_r - w_im * theta, w_re * theta + w_im * ln_r);
+            let out = product.exp();
+            return Self::new(T::from_f64(out.re), T::from_f64(out.im));
+        }
+        (exp * self.ln()).exp()
     }
 
     /// Raises `self` to an integer power by exponentiation by squaring.

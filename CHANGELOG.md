@@ -4,6 +4,28 @@ All notable changes to Eunomia are documented here.
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-30
+
+### Added
+
+- [minor] Added generic EFT helpers `two_sum_scalar` / `fast_two_sum_scalar`
+  over any `FloatElement`, plus `EftScalar` and `two_prod_scalar` for `f32`,
+  `f64`, `F32`, `F64`, `F16`, and `Bf16` (#391, unblocks `leto#640`).
+- [minor] Added `Complex<T>::proj` implementing C99 Annex G Riemann-sphere
+  projection with signed-zero preservation (#394).
+- [minor] Added `Complex<T>::powc` for principal-branch complex-exponent
+  powers with explicit `0^0` and branch-cut handling (#395).
+- [minor] Implemented `FromStr` (`ParseComplexError`) for `Complex<T>` and
+  `FromStr` for `F32`, `F64`, `F16`, and `Bf16` (#396).
+- [minor] Added unified tolerance vocabulary `Tol`, `CloseTolerance`,
+  `CloseComparable`, `CloseMismatch`, `assert_close!`, and
+  `assert_slice_close!`, and migrated `tests/float_special/fixtures.rs` (#326).
+
+### Fixed
+
+- [patch] `Display` for `Complex<T>` now emits negative imaginary signs once
+  (`3-5i` instead of `3+-5i`), matching `FromStr` (#396).
+
 ## [0.14.1] - 2026-12-29
 
 ### Added

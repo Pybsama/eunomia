@@ -440,3 +440,67 @@ impl F4 {
         (Self(packed & 0x0F), Self((packed >> 4) & 0x0F))
     }
 }
+
+impl core::str::FromStr for F32 {
+    type Err = core::num::ParseFloatError;
+
+    #[inline]
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        s.parse::<f32>().map(Self)
+    }
+}
+
+impl core::str::FromStr for F64 {
+    type Err = core::num::ParseFloatError;
+
+    #[inline]
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        s.parse::<f64>().map(Self)
+    }
+}
+
+impl core::str::FromStr for F16 {
+    type Err = core::num::ParseFloatError;
+
+    #[inline]
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        s.parse::<f32>().map(Self::from_f32)
+    }
+}
+
+impl core::str::FromStr for Bf16 {
+    type Err = core::num::ParseFloatError;
+
+    #[inline]
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        s.parse::<f32>().map(Self::from_f32)
+    }
+}
+
+impl core::fmt::Display for F32 {
+    #[inline]
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::Display::fmt(&self.0, f)
+    }
+}
+
+impl core::fmt::Display for F64 {
+    #[inline]
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::Display::fmt(&self.0, f)
+    }
+}
+
+impl core::fmt::Display for F16 {
+    #[inline]
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::Display::fmt(&self.to_f32(), f)
+    }
+}
+
+impl core::fmt::Display for Bf16 {
+    #[inline]
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::Display::fmt(&self.to_f32(), f)
+    }
+}

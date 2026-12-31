@@ -25,7 +25,10 @@ pub use interval::{Interval, Uncertified};
 
 // Native scalar operations and error-free transformations.
 pub use impls::native_j::{cylindrical_j0, cylindrical_j1};
-pub use ops::eft::{self, fast_two_sum, two_prod, two_sum, DoubleWord};
+pub use ops::eft::{
+    self, fast_two_sum, fast_two_sum_scalar, two_prod, two_prod_scalar, two_sum, two_sum_scalar,
+    DoubleWord, EftScalar,
+};
 pub use ops::{positive_scaled_product_ratio, scaled_exp};
 
 // Re-export core traits
@@ -41,14 +44,17 @@ pub use eunomia_derive::{Pod, Zeroable};
 
 // Re-export the relative-equality trait at the crate root so the macro can
 // resolve `eunomia::RelativeEq` and users can opt into the trait if needed.
-pub use relative_eq::{AbsoluteTolerance, RelativeEq};
+pub use relative_eq::{
+    AbsoluteTolerance, CloseComparable, CloseMismatch, CloseTolerance, RelativeEq, Tol,
+};
 
 // Re-export byte-layout markers (the reinterpretation fns live under `layout`)
 pub use layout::{Pod, Zeroable};
 
 // Re-export wrapper types
 pub use types::{
-    Bf16, Bf4, Bf8, Complex, Complex32, Complex64, F16, F32, F4, F64, F8, I16, I32, I8,
+    Bf16, Bf4, Bf8, Complex, Complex32, Complex64, ParseComplexError, F16, F32, F4, F64, F8, I16,
+    I32, I8,
 };
 
 // Re-export packed layout structures and functions

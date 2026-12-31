@@ -13,6 +13,9 @@
 mod component_ops;
 mod consts;
 mod float;
+mod parse;
+
+pub use parse::ParseComplexError;
 
 pub(crate) use component_ops::principal_sqrt;
 #[cfg(feature = "numpy")]
@@ -92,7 +95,22 @@ impl From<f64> for Complex64 {
 
 impl<T: core::fmt::Display> core::fmt::Display for Complex<T> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{}+{}i", self.re, self.im)
+        struct FirstChar(Option<char>);
+        impl core::fmt::Write for FirstChar {
+            fn write_str(&mut self, s: &str) -> core::fmt::Result {
+                if self.0.is_none() {
+                    self.0 = s.chars().next();
+                }
+                Ok(())
+            }
+        }
+        let mut probe = FirstChar(None);
+        let _ = core::fmt::write(&mut probe, format_args!("{}", self.im));
+        if matches!(probe.0, Some('-' | '+')) {
+            write!(f, "{}{}i", self.re, self.im)
+        } else {
+            write!(f, "{}+{}i", self.re, self.im)
+        }
     }
 }
 
