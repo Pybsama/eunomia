@@ -5,7 +5,7 @@
 //! Serves as Atlas's exact verification oracle and backs `aequitas-runtime`'s
 //! rational dimension exponents.
 
-mod bigint;
+pub(crate) mod bigint;
 mod rational;
 
 pub use bigint::BigInt;
