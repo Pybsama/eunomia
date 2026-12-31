@@ -171,7 +171,7 @@ pub(crate) fn clamp_exponent_to_i32(exponent: i64) -> i32 {
 /// Sign bit test for non-NaN `FloatElement` values (including signed zero).
 ///
 /// All shipped reduced formats widen to binary64 without losing the sign;
-/// DoubleWord exposes its leading word (the word its signum also uses).
+/// `DoubleWord` exposes its leading word (the word its `signum` also uses).
 /// This avoids evaluating a signum, which redundantly classifies NaN on
 /// inputs already admitted by the carried product.
 #[inline(always)]

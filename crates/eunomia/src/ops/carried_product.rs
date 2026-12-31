@@ -264,9 +264,10 @@ where
     I: Iterator<Item = (T, u32)>,
 {
     // Preserve single-pass iterator consumption even if NaN is established.
-    let sign = iter.fold(Some(negative), |sign, (base, exp)| {
-        sign.and_then(|negative| exact_zero_factor(negative, base, exp))
-    });
+    let mut sign = Some(negative);
+    for (base, exp) in iter {
+        sign = sign.and_then(|negative| exact_zero_factor(negative, base, exp));
+    }
     sign.map_or(T::NAN, signed_zero::<T>)
 }
 
