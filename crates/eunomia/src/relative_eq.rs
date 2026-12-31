@@ -11,6 +11,9 @@
 use core::fmt;
 
 mod finite;
+mod tolerance;
+
+pub use tolerance::{CloseComparable, CloseMismatch, CloseTolerance, Tol};
 
 /// A tolerance that can disable the relative term in an absolute comparison.
 ///
