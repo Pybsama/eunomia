@@ -3,7 +3,7 @@
 
 use super::{private, NumericElement, RealElement};
 
-mod power;
+pub(crate) mod power;
 pub(crate) mod root;
 
 /// Float-specific capabilities.
@@ -421,7 +421,9 @@ pub trait FloatElement: private::Sealed + NumericElement + RealElement {
     ///
     /// While every intermediate stays normal and unclamped, the relative error
     /// is at most `(1 + u)^(exp − 1) − 1`, where `u` is the format's unit
-    /// roundoff.
+    /// roundoff. Use [`CarriedFinite`](crate::CarriedFinite) when
+    /// intermediate powers may overflow or become subnormal in a multi-factor
+    /// product.
     ///
     /// # Examples
     ///

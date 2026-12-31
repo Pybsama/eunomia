@@ -1,3 +1,4 @@
+pub(crate) mod carried;
 pub mod eft;
 mod floats;
 mod scaled_exp;
@@ -10,5 +11,6 @@ pub(crate) use floats::{
 };
 mod ints;
 
+pub use carried::CarriedFinite;
 pub use floats::positive_scaled_product_ratio;
 pub use scaled_exp::scaled_exp;
