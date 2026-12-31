@@ -51,7 +51,8 @@ pub use layout::{Pod, Zeroable};
 
 // Re-export wrapper types
 pub use types::{
-    Bf16, Bf4, Bf8, Complex, Complex32, Complex64, F16, F32, F4, F64, F8, I16, I32, I8,
+    Bf16, Bf4, Bf8, Complex, Complex32, Complex64, ParseComplexError, F16, F32, F4, F64, F8, I16,
+    I32, I8,
 };
 
 // Re-export packed layout structures and functions
