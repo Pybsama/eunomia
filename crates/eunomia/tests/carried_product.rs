@@ -654,3 +654,41 @@ fn exact_zero_tail_consumes_each_factor_once_and_preserves_parity() {
         DoubleWord::from_f64(-1.0)
     );
 }
+
+fn sign_widening_witness<T: FloatElement>(value: T) {
+    if value.is_finite() && !value.is_nan() {
+        let expected = if value.signum() != T::ONE {
+            T::from_f32(-0.0)
+        } else {
+            T::ZERO
+        };
+        let actual = carried_power_product(T::ZERO, [(value, 1)]);
+        assert_eq!(actual.to_f64().to_bits(), expected.to_f64().to_bits());
+    }
+}
+
+#[test]
+fn sign_only_zero_products_match_signum_for_all_reduced_encodings() {
+    // Exhaustive reduced representations, independent of the new widening
+    // predicate. Include negative zero, subnormals and finite-only formats.
+    for bits in 0_u16..=u16::MAX {
+        sign_widening_witness(F16::from_bits(bits));
+        sign_widening_witness(Bf16::from_bits(bits));
+        if let Ok(bits) = u8::try_from(bits) {
+            sign_widening_witness(Bf8(bits));
+            sign_widening_witness(F8(bits));
+            if bits < 16 {
+                sign_widening_witness(Bf4(bits));
+                sign_widening_witness(F4(bits));
+            }
+        }
+    }
+    for value in [-0.0_f64, 0.0, -f64::from_bits(1), f64::MAX, -f64::MAX] {
+        sign_widening_witness(value);
+        sign_widening_witness(F64(value));
+        sign_widening_witness(DoubleWord::from_f64(value));
+    }
+    // The low word may have the opposite sign to the normalized high word.
+    sign_widening_witness(DoubleWord::from_raw(1.0, -f64::EPSILON / 4.0));
+    sign_widening_witness(DoubleWord::from_raw(-1.0, f64::EPSILON / 4.0));
+}
