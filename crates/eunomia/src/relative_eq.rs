@@ -10,9 +10,11 @@
 
 use core::fmt;
 
+mod close_impls;
 mod finite;
 mod tolerance;
 
+pub use close_impls::{__assert_close_impl, __assert_slice_close_impl};
 pub use tolerance::{CloseComparable, CloseMismatch, CloseTolerance, Tol};
 
 /// A tolerance that can disable the relative term in an absolute comparison.
