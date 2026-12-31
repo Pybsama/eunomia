@@ -1,7 +1,8 @@
 //! Benchmarks for [`carried_power_product`] ordinary-path throughput vs naive
 //! sequential evaluation and cold-path exponent-carried recovery (#373).
 
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::measurement::WallTime;
+use criterion::{black_box, criterion_group, criterion_main, BenchmarkGroup, Criterion};
 use eunomia::{carried_power_product, FloatElement};
 use std::time::Duration;
 
@@ -11,6 +12,47 @@ fn naive_product<T: FloatElement>(scale: T, terms: &[(T, u32)]) -> T {
         .iter()
         .copied()
         .fold(scale, |acc, (base, exp)| acc * base.powu(exp))
+}
+
+/// Both exact-zero entry routes and a late zero after normal products.
+/// Every fixture is finite and exact; the naive product is a valid
+/// throughput control here, but not for the separate range witnesses.
+fn zero_benchmarks<T: FloatElement>(group: &mut BenchmarkGroup<'_, WallTime>, scalar: &str) {
+    let one = T::ONE;
+    let two = T::from_f64(2.0);
+    let negative_zero = T::from_f64(-0.0);
+    let cases = [
+        (
+            "zero_coefficient",
+            negative_zero,
+            [(two, 2), (one, 1), (two, 1)],
+        ),
+        ("zero_first", one, [(negative_zero, 1), (two, 2), (one, 1)]),
+        ("zero_last", one, [(two, 2), (one, 1), (negative_zero, 1)]),
+    ];
+    for (name, coefficient, factors) in cases {
+        assert_eq!(
+            carried_power_product(coefficient, factors)
+                .to_f64()
+                .to_bits(),
+            (-0.0_f64).to_bits()
+        );
+        assert_eq!(
+            naive_product(coefficient, &factors).to_f64().to_bits(),
+            (-0.0_f64).to_bits()
+        );
+        group.bench_function(format!("{scalar}_{name}_carried"), |b| {
+            b.iter(|| {
+                black_box(carried_power_product(
+                    black_box(coefficient),
+                    black_box(factors),
+                ))
+            });
+        });
+        group.bench_function(format!("{scalar}_{name}_naive"), |b| {
+            b.iter(|| black_box(naive_product(black_box(coefficient), black_box(&factors))));
+        });
+    }
 }
 
 fn carried_product_benchmarks(c: &mut Criterion) {
@@ -73,6 +115,8 @@ fn carried_product_benchmarks(c: &mut Criterion) {
         });
     });
 
+    zero_benchmarks::<f32>(&mut group, "f32");
+    zero_benchmarks::<f64>(&mut group, "f64");
     group.finish();
 }
 
