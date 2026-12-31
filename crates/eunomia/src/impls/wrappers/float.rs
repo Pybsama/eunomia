@@ -39,6 +39,10 @@ macro_rules! impl_float_element {
 // `n ≈ 1/ε`); the `f32`/`f64` wrappers accumulate in themselves. The rationale
 // is stated once on `FloatElement::Accumulator`.
 impl_float_element!(F16, f32, F16::from_f32, F16::from_f64, F16::to_f32, {
+    #[inline(always)]
+    fn is_normal(self) -> bool {
+        self.encoded_is_normal()
+    }
     #[inline]
     fn floor(self) -> Self {
         Self(
@@ -62,6 +66,10 @@ impl_float_element!(F32, F32, F32, F32::from_float, |x: F32| x.0, {
     fn from_count_reciprocal(n: usize) -> Self {
         F32::from_count_reciprocal(n)
     }
+    #[inline(always)]
+    fn is_normal(self) -> bool {
+        f32::is_normal(self.0)
+    }
     impl_native_f32_transcendentals!(|x: F32| x.0, F32);
 });
 // F64 wraps native `f64`, so it is emitted from the shared native-`f64` macro
@@ -72,6 +80,10 @@ impl_float_element!(F32, F32, F32, F32::from_float, |x: F32| x.0, {
 // soft-float family overrides in target format as the shared audit surface.)
 impl_float_element_native_f64!(F64, |x: F64| x.0, |v: f64| F64(v));
 impl_float_element!(Bf16, f32, Bf16::from_f32, Bf16::from_f64, Bf16::to_f32, {
+    #[inline(always)]
+    fn is_normal(self) -> bool {
+        self.encoded_is_normal()
+    }
     #[inline]
     fn floor(self) -> Self {
         Self(
@@ -87,6 +99,10 @@ impl_float_element!(
     |val| Bf8::from_f32(odd_rounded(val)),
     |x: Bf8| x.to_f32(),
     {
+        #[inline(always)]
+        fn is_normal(self) -> bool {
+            self.encoded_is_normal()
+        }
         #[inline]
         fn floor(self) -> Self {
             Self(
@@ -103,6 +119,10 @@ impl_float_element!(
     |val| Bf4::from_f32(odd_rounded(val)),
     |x: Bf4| x.to_f32(),
     {
+        #[inline(always)]
+        fn is_normal(self) -> bool {
+            self.encoded_is_normal()
+        }
         #[inline]
         fn floor(self) -> Self {
             Self(
@@ -119,6 +139,10 @@ impl_float_element!(
     |val| F8::from_f32(odd_rounded(val)),
     |x: F8| x.to_f32(),
     {
+        #[inline(always)]
+        fn is_normal(self) -> bool {
+            self.encoded_is_normal()
+        }
         #[inline]
         fn floor(self) -> Self {
             Self(
@@ -135,6 +159,10 @@ impl_float_element!(
     |val| F4::from_f32(odd_rounded(val)),
     |x: F4| x.to_f32(),
     {
+        #[inline(always)]
+        fn is_normal(self) -> bool {
+            self.encoded_is_normal()
+        }
         #[inline]
         fn floor(self) -> Self {
             Self(

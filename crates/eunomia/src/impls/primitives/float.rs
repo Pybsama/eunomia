@@ -37,6 +37,10 @@ impl FloatElement for f32 {
     fn from_count_reciprocal(n: usize) -> Self {
         F32::from_count_reciprocal(n).0
     }
+    #[inline(always)]
+    fn is_normal(self) -> bool {
+        f32::is_normal(self)
+    }
     impl_native_f32_transcendentals!(|x: f32| x, |v: f32| v);
 }
 

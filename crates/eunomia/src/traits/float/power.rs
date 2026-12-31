@@ -27,7 +27,13 @@ use super::{FloatElement, NumericElement};
 /// bound holds.
 #[inline(always)]
 pub(super) fn nth_power<T: NumericElement>(base: T, exp: u32) -> T {
-    square_and_multiply(base, exp, T::ONE, |left, right| left * right)
+    match exp {
+        0 => T::ONE,
+        1 => base,
+        2 => base * base,
+        3 => (base * base) * base,
+        _ => square_and_multiply(base, exp, T::ONE, |left, right| left * right),
+    }
 }
 
 /// The squaring schedule of [`nth_power`] over any associative product, so that the exponent-carrying

@@ -388,6 +388,20 @@ impl FloatElement for DoubleWord {
     }
 
     #[inline]
+    fn is_normal(self) -> bool {
+        self.hi.is_normal() && (self.hi + self.lo).is_normal()
+    }
+
+    #[inline]
+    fn signum(self) -> Self {
+        if self.hi.is_nan() {
+            Self::NAN
+        } else {
+            Self::from_f64(libm::copysign(1.0, self.hi))
+        }
+    }
+
+    #[inline]
     fn binary_exponent(self) -> Option<i32> {
         if self.hi.is_finite() && self.hi != 0.0 {
             Some(libm::ilogb(self.hi))

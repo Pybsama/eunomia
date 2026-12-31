@@ -48,6 +48,10 @@ macro_rules! impl_float_element_native_f64 {
             fn from_count_reciprocal(n: usize) -> Self {
                 $wrap(crate::F64::from_count_reciprocal(n).0)
             }
+            #[inline(always)]
+            fn is_normal(self) -> bool {
+                f64::is_normal($unwrap(self))
+            }
             #[inline]
             fn binary_exponent(self) -> Option<i32> {
                 let value = $unwrap(self);

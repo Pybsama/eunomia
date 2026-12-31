@@ -33,6 +33,17 @@ pub(crate) fn is_nan_encoded<P: SpecialValues, const E: u32, const M: u32>(bits:
     magnitude > max_ordered_magnitude::<P, E, M>()
 }
 
+/// Whether `bits` encodes a normal finite nonzero value in an `(E, M)` format.
+///
+/// For both IEEE and finite-only formats in this crate, exponent `0` holds zero
+/// and subnormals and the top exponent `(1 << E) - 1` holds infinities/NaNs.
+#[inline(always)]
+pub(crate) fn is_normal_encoded<const E: u32, const M: u32>(bits: u16) -> bool {
+    let max_exponent = (1_u16 << E) - 1;
+    let exponent = (bits >> M) & max_exponent;
+    exponent != 0 && exponent != max_exponent
+}
+
 #[inline]
 fn max_ordered_magnitude<P: SpecialValues, const E: u32, const M: u32>() -> u16 {
     let top_exponent = ((1_u16 << E) - 1) << M;
