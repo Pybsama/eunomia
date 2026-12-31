@@ -224,9 +224,6 @@ where
 {
     let mut iter = terms.into_iter();
     if !is_unclamped_normal(scale) {
-        if scale == T::ZERO {
-            return carried_power_product_zero_tail(is_negative_sign(scale), iter);
-        }
         return carried_power_product_scale_cold(scale, iter);
     }
     let mut acc = scale;
@@ -234,15 +231,6 @@ where
         let power = base.powu(exp);
         let next = acc * power;
         if !(is_unclamped_normal(power) & is_unclamped_normal(next)) {
-            // acc is known normal. An exact-zero base needs only sign and
-            // nonfinite classification for the remaining factors; do not
-            // normalize acc or evaluate further powers.
-            if exp != 0 && base == T::ZERO {
-                return carried_power_product_zero_tail(
-                    is_negative_sign(acc) ^ factor_negative(base, exp),
-                    iter,
-                );
-            }
             return carried_power_product_handoff(acc, base, exp, iter);
         }
         acc = next;
@@ -289,6 +277,10 @@ where
     T: FloatElement,
     I: Iterator<Item = (T, u32)>,
 {
+    // Keep zero-tail dispatch outside the common inlined normal path.
+    if scale == T::ZERO {
+        return carried_power_product_zero_tail(is_negative_sign(scale), iter);
+    }
     carried_power_product_cold(CarriedProduct::from_scalar(scale), iter)
 }
 
@@ -299,6 +291,15 @@ where
     T: FloatElement,
     I: Iterator<Item = (T, u32)>,
 {
+    // acc is known normal. An exact-zero base needs only sign and
+    // nonfinite classification for the remaining factors; do not
+    // normalize acc or evaluate further powers.
+    if exp != 0 && base == T::ZERO {
+        return carried_power_product_zero_tail(
+            is_negative_sign(acc) ^ factor_negative(base, exp),
+            iter,
+        );
+    }
     let carried = CarriedProduct::from_scalar(acc).mul_powu(base, exp);
     carried_power_product_cold(carried, iter)
 }
