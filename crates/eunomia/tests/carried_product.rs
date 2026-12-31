@@ -403,6 +403,174 @@ fn finite_only_and_double_word_carried_products() {
 }
 
 #[test]
+fn double_word_preserves_106_bit_precision_in_gradual_underflow_band() {
+    // 2^-1000 is normal in f64 but below DoubleWord's 106-bit normal floor (2^-968):
+    // c^2 = 2^-1000 * (1 + 2^-51 + 2^-104) loses its low word in naive DoubleWord::mul.
+    let k = DoubleWord::from_f64(2.0_f64.powi(1000));
+    let c = DoubleWord::from_f64(2.0_f64.powi(-500) * (1.0 + 2.0_f64.powi(-52)));
+    assert!(!DoubleWord::from_f64(2.0_f64.powi(-1000)).is_normal());
+    assert!(DoubleWord::from_f64(2.0_f64.powi(-968)).is_normal());
+    assert!(!DoubleWord::from_f64(2.0_f64.powi(-969)).is_normal());
+
+    let product = carried_power_product(k, [(c, 2)]);
+    assert_eq!(product.hi, 1.0 + 2.0_f64.powi(-51));
+    assert_eq!(product.lo, 2.0_f64.powi(-104));
+}
+
+#[test]
+fn double_word_overflow_signed_zero_and_nonfinite_low_word_contracts() {
+    // Overflow with negative low word must produce canonical +INFINITY, never (+inf, -inf) -> NaN.
+    let x = DoubleWord::new(1.5, -2.0_f64.powi(-54));
+    let overflowed = x.scale_binary(2000);
+    assert_eq!(overflowed, DoubleWord::INFINITY);
+    assert_eq!(overflowed.to_f64(), f64::INFINITY);
+
+    let carried_overflow =
+        carried_power_product(x, [(DoubleWord::from_f64(2.0_f64.powi(1000)), 2)]);
+    assert_eq!(carried_overflow, DoubleWord::INFINITY);
+    assert_eq!(carried_overflow.to_f64(), f64::INFINITY);
+
+    // DoubleWord powu preserves signed-zero parity and overflow infinity (not NaN on FMA).
+    let neg_zero = DoubleWord::from_f64(-0.0);
+    let neg_zero_cubed = FloatElement::powu(neg_zero, 3);
+    assert_eq!(neg_zero_cubed, DoubleWord::ZERO);
+    assert!(neg_zero_cubed.hi.is_sign_negative());
+    let neg_zero_sq = FloatElement::powu(neg_zero, 2);
+    assert_eq!(neg_zero_sq, DoubleWord::ZERO);
+    assert!(neg_zero_sq.hi.is_sign_positive());
+
+    assert_eq!(
+        FloatElement::powu(DoubleWord::from_f64(2.0_f64.powi(600)), 2),
+        DoubleWord::INFINITY
+    );
+    assert_eq!(
+        FloatElement::powu(DoubleWord::from_f64(-2.0_f64.powi(600)), 3),
+        -DoubleWord::INFINITY
+    );
+    assert_eq!(DoubleWord::ONE * DoubleWord::INFINITY, DoubleWord::INFINITY);
+    assert_eq!(
+        FloatElement::powu(DoubleWord::INFINITY, 2),
+        DoubleWord::INFINITY
+    );
+
+    // Non-finite low word must be detected by signum and binary_exponent / CarriedFinite.
+    let nan_lo = DoubleWord::from_raw(1.0, f64::NAN);
+    assert!(nan_lo.signum().is_nan());
+    assert_eq!(nan_lo.binary_exponent(), None);
+    assert_eq!(CarriedFinite::from_finite(nan_lo), None);
+
+    let inf_lo = DoubleWord::from_raw(1.0, f64::INFINITY);
+    assert_eq!(inf_lo.binary_exponent(), None);
+    assert_eq!(CarriedFinite::from_finite(inf_lo), None);
+
+    // `mul_f64` matches `Mul` on signed zero, overflow, and NaN.
+    let neg_zero_scaled = neg_zero.mul_f64(2.0);
+    assert_eq!(neg_zero_scaled, DoubleWord::ZERO);
+    assert!(neg_zero_scaled.hi.is_sign_negative());
+    assert_eq!(
+        DoubleWord::from_f64(2.0_f64.powi(600)).mul_f64(2.0_f64.powi(600)),
+        DoubleWord::INFINITY
+    );
+    assert!(DoubleWord::ZERO.mul_f64(f64::INFINITY).is_nan());
+}
+
+#[test]
+fn reduced_formats_subnormal_saturation_and_signed_zero_parity() {
+    // F8 subnormal recovery: (1.5 * 2^-4)^2 = 9 * 2^-10 rounds coarsely in F8 subnormals,
+    // but carried_power_product recovers exact 128 * 9 * 2^-10 = 1.125.
+    assert_eq!(
+        carried_power_product(F8::from_f32(128.0), [(F8::from_f32(1.5 * 0.0625), 2)]),
+        F8::from_f32(1.125)
+    );
+    // Bf4 (E2M1, max 3.0, subnormal 0.5): 2^2 saturates to 3.0, carried recovers 2^2 * 0.5 = 2.0.
+    assert_eq!(
+        carried_power_product(Bf4::from_f32(0.5), [(Bf4::from_f32(2.0), 2)]),
+        Bf4::from_f32(2.0)
+    );
+    // F4 (E3M0, max 8.0): 4^2 saturates to 8.0, carried recovers 4^2 * 0.25 = 4.0.
+    assert_eq!(
+        carried_power_product(F4::from_f32(0.25), [(F4::from_f32(4.0), 2)]),
+        F4::from_f32(4.0)
+    );
+    // Bf8 (E5M2, min normal 2^-14): 2^-10 squared underflows/subnormalizes, cancelled by 2^20.
+    assert_eq!(
+        carried_power_product(
+            Bf8::from_f32(1.0),
+            [
+                (Bf8::from_f32(2.0_f32.powi(-10)), 2),
+                (Bf8::from_f32(2.0_f32.powi(10)), 2)
+            ]
+        ),
+        Bf8::from_f32(1.0)
+    );
+    // Bf16 subnormal recovery: (3 * 2^-68)^2 is subnormal in Bf16, cancelled by 2^120.
+    assert_eq!(
+        carried_power_product(
+            Bf16::from_f32(2.0_f32.powi(120)),
+            [(Bf16::from_f32(3.0 * 2.0_f32.powi(-68)), 2)]
+        ),
+        Bf16::from_f32(9.0 * 2.0_f32.powi(-16))
+    );
+
+    // Signed-zero parity across reduced formats and DoubleWord.
+    fn check_signed_zero_parity<T: FloatElement>() {
+        let neg_zero = T::from_f32(-0.0);
+        let neg_one = T::from_f32(-1.0);
+        assert_eq!(FloatElement::powu(neg_zero, 0), T::ONE);
+        let z2 = FloatElement::powu(neg_zero, 2);
+        assert_eq!(z2, T::ZERO);
+        assert_eq!(z2.signum(), T::ONE);
+        let z3 = FloatElement::powu(neg_zero, 3);
+        assert_eq!(z3, T::ZERO);
+        assert_eq!(z3.signum(), neg_one);
+
+        let cp_neg = carried_power_product(T::from_f32(2.0), [(neg_zero, 3)]);
+        assert_eq!(cp_neg, T::ZERO);
+        assert_eq!(cp_neg.signum(), neg_one);
+        let cp_pos = carried_power_product(T::from_f32(2.0), [(neg_zero, 2)]);
+        assert_eq!(cp_pos, T::ZERO);
+        assert_eq!(cp_pos.signum(), T::ONE);
+    }
+
+    check_signed_zero_parity::<f32>();
+    check_signed_zero_parity::<f64>();
+    check_signed_zero_parity::<F32>();
+    check_signed_zero_parity::<F64>();
+    check_signed_zero_parity::<F16>();
+    check_signed_zero_parity::<Bf16>();
+    check_signed_zero_parity::<Bf8>();
+    check_signed_zero_parity::<F8>();
+    check_signed_zero_parity::<Bf4>();
+    check_signed_zero_parity::<F4>();
+    check_signed_zero_parity::<DoubleWord>();
+
+    // Exact i64::MIN / i64::MAX boundary edges in CarriedFinite::checked_powu.
+    let min_half = CarriedFinite::from_scaled(1.0_f64, i64::MIN / 2).expect("i64::MIN / 2 fits");
+    assert_eq!(
+        min_half
+            .checked_powu(2)
+            .expect("2 * (i64::MIN / 2) == i64::MIN")
+            .exponent(),
+        i64::MIN
+    );
+    let below_min_half =
+        CarriedFinite::from_scaled(1.0_f64, i64::MIN / 2 - 1).expect("i64::MIN / 2 - 1 fits");
+    assert_eq!(below_min_half.checked_powu(2), None);
+    let max_half_carry =
+        CarriedFinite::from_scaled(1.5_f64, i64::MAX / 2).expect("i64::MAX / 2 fits");
+    assert_eq!(
+        max_half_carry
+            .checked_powu(2)
+            .expect("2 * (i64::MAX / 2) + 1 == i64::MAX")
+            .exponent(),
+        i64::MAX
+    );
+    let above_max_half =
+        CarriedFinite::from_scaled(1.0_f64, i64::MAX / 2 + 1).expect("i64::MAX / 2 + 1 fits");
+    assert_eq!(above_max_half.checked_powu(2), None);
+}
+
+#[test]
 fn carried_product_paths_are_allocation_free() {
     let before = THREAD_ALLOCATIONS.with(Cell::get);
     let mut sum = 0.0_f64;
