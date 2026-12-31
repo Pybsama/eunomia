@@ -24,9 +24,20 @@ fn gamma_conditioning(a: f64, t: f64, x: f64) -> f64 {
 }
 
 fn beta_conditioning(a: f64, b: f64, t: f64, x: f64) -> f64 {
+    // For the generator's narrow_beta_root cases the relative width is at
+    // most 1/sqrt(min(a,b)). Score them in raw ulps: the log-density at
+    // the rounded root can lose all precision through cancellation.
+    if a.min(b) >= 1e24 {
+        return 1.0;
+    }
     let log_density_x =
         a * libm::log(x) + (b - 1.0) * libm::log1p(-x) - FloatElement::ln_beta(a, b);
-    libm::exp(libm::log(t) - log_density_x)
+    let conditioning = libm::exp(libm::log(t) - log_density_x);
+    assert!(
+        conditioning.is_finite(),
+        "non-finite beta conditioning for a = {a:e}, b = {b:e}, t = {t:e}, x = {x:e}"
+    );
+    conditioning
 }
 
 #[test]
@@ -77,6 +88,12 @@ fn beta_inverses_match_mpmath_roots() {
             format!("a = {a:e}, b = {b:e}, t = {t:e}, upper = {upper}: x = {x:e}, root {hi:e}");
         if hi == 0.0 {
             assert!(x < 2.0 * f64::MIN_POSITIVE, "{context}");
+            continue;
+        }
+        if hi == 1.0 {
+            // The reference rounds to one. Its rounded complement is zero,
+            // where the log-density cannot give a finite error bound.
+            assert_eq!(x, 1.0, "{context}");
             continue;
         }
         if hi < f64::MIN_POSITIVE {

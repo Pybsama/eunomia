@@ -912,10 +912,16 @@ def solve_root(tail, target, low, high):
     bisection in ln v at 25 digits, then Newton at full precision. A root
     below `low` (one that underflows binary64) is returned as zero."""
     with mp.workdps(25):
-        lo, hi = mp.log(low), mp.log(high)
-        increasing = tail(mp.exp(lo))[0] < target
-        if increasing != (tail(mp.exp(hi))[0] > target) or tail(mp.exp(lo))[0] == target:
+        at_low, at_high = tail(low)[0], tail(high)[0]
+        if at_low == target:
+            return low
+        if at_high == target:
+            return high
+        # Both endpoint values can round to one for a tiny shape.
+        increasing = at_low < target
+        if increasing != (at_high > target):
             return mp.mpf(0)
+        lo, hi = mp.log(low), mp.log(high)
         for _ in range(60):
             mid = (lo + hi) / 2
             value = tail(mp.exp(mid))[0]
@@ -1055,6 +1061,9 @@ def narrow_beta_root(a, b, t, upper):
 
 
 def beta_inverse_reference(a, b, t, upper):
+    half = mp.mpf(1) / 2
+    if a == b and t == half:
+        return half
     if min(a, b) >= NARROW:
         return narrow_beta_root(a, b, t, upper)
     a_m, b_m = mp.mpf(a), mp.mpf(b)
@@ -1072,10 +1081,12 @@ def beta_inverse_reference(a, b, t, upper):
         want_upper = upper != swap
         return (upper_value, -density) if want_upper else (lower, density)
 
-    half_lower, half_upper = _beta_exact(a_m, b_m, mp.mpf(1) / 2)
-    below_half = (target >= half_upper) if upper else (target <= half_lower)
-    swap = not below_half
-    v = solve_root(lambda v: tail_in(v, swap), target, mp.mpf(10) ** -330, mp.mpf(1) / 2)
+    half_lower, half_upper = _beta_exact(a_m, b_m, half)
+    at_half = half_upper if upper else half_lower
+    if target == at_half:
+        return half
+    swap = target < at_half if upper else target > at_half
+    v = solve_root(lambda v: tail_in(v, swap), target, mp.mpf(10) ** -330, half)
     return 1 - v if swap else v
 
 
